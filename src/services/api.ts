@@ -558,9 +558,8 @@ export async function judgeAgentRun(payload: {
 export async function checkBackendHealth(): Promise<{ ok: boolean; info?: any }> {
   try {
     const res = await apiFetch("/api/health");
-    if (!res.ok) return { ok: false };
-    const data = await res.json();
-    return { ok: true, info: data };
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok && data?.ok === true, info: data ?? undefined };
   } catch {
     return { ok: false };
   }
