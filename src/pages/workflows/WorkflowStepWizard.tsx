@@ -567,7 +567,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
             variant="primary"
             size="md"
             icon={<SaveOutlined />}
-            onClick={handleSaveAll}
+            onClick={() => void handleSaveAll(undefined, true)}
             style={{ width: "100%", height: 40 }}
           >
             保存配置并生效
@@ -660,6 +660,42 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
                 })
               }
             />
+          )}
+
+          {activeTab === "execution" && (
+            <div className="flex h-full flex-col gap-4 p-6">
+              <div>
+                <Title level={3}>执行节点拓扑</Title>
+                <Paragraph type="secondary">
+                  这里配置真正由后端执行的节点。留空数组表示当前只保存 Agent 提示词与资源配置，不会伪装成可执行工作流。
+                </Paragraph>
+              </div>
+              <Input.TextArea
+                value={topologyText}
+                onChange={(event) => {
+                  setTopologyText(event.target.value);
+                  setTopologyError(null);
+                }}
+                autoSize={{ minRows: 14, maxRows: 24 }}
+                spellCheck={false}
+                placeholder={'[\n  {\n    "id": "extract",\n    "name": "提取输入",\n    "type": "INPUT_EXTRACT",\n    "config": {},\n    "dependsOn": []\n  }\n]'}
+                className="font-mono text-xs"
+              />
+              {topologyError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {topologyError}
+                </div>
+              )}
+              <div className="text-xs leading-6 text-slate-500">
+                支持类型：INPUT_EXTRACT、RULE_CHECK、HITL_APPROVAL、HTTP_TOOL、AUDIT_SUMMARY。HTTP_TOOL 目标地址还必须通过服务端主机白名单。
+              </div>
+              <Space>
+                <Button onClick={handleValidateTopologyJson}>检查 JSON</Button>
+                <Button type="primary" icon={<SaveOutlined />} onClick={() => void handleSaveAll()}>
+                  保存节点配置
+                </Button>
+              </Space>
+            </div>
           )}
         </div>
       </main>
