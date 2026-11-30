@@ -1170,18 +1170,16 @@ export async function fetchUserRepositoriesApi(payload: {
   accessToken: string;
   gitHost?: string;
 }): Promise<RemoteUserRepoItem[]> {
-  try {
-    const res = await apiFetch("/api/git/user-repos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return [];
-    return await res.json();
-  } catch (err) {
-    console.warn("拉取用户仓库列表失败", err);
-    return [];
+  const res = await apiFetch("/api/git/user-repos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok !== true) {
+    throw new Error(data?.error || "读取 Git 仓库列表失败");
   }
+  return Array.isArray(data.repositories) ? data.repositories : [];
 }
 
 export interface GitUserProfile {
