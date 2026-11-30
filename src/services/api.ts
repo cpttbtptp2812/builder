@@ -18,12 +18,75 @@ import {
 
 // GitHub Pages and custom-domain builds can point API traffic at the deployed backend.
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
+const PLATFORM_KEY_STORAGE = "ownagent.platformAccessKey";
+
+export function getPlatformApiKey(): string {
+  try {
+    return typeof window === "undefined" ? "" : window.sessionStorage.getItem(PLATFORM_KEY_STORAGE) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setPlatformApiKey(key: string): void {
+  if (typeof window === "undefined") throw new Error("当前环境不支持平台会话认证");
+  window.sessionStorage.setItem(PLATFORM_KEY_STORAGE, key);
+}
+
+export function clearPlatformApiKey(): void {
+  try {
+    if (typeof window !== "undefined") window.sessionStorage.removeItem(PLATFORM_KEY_STORAGE);
+  } catch {
+    // The UI also locks in memory; storage cleanup must not prevent logout.
+  }
+}
+
 const apiFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const rawInput = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const target = typeof input === "string" && input.startsWith("/") && API_BASE
     ? API_BASE + input
     : input;
-  return fetch(target, init);
+  const headers = new Headers(init?.headers ?? (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined));
+  const targetUrl = new URL(rawInput.startsWith("/") && API_BASE ? API_BASE + rawInput : rawInput, window.location.href);
+  const isPlatformApi = targetUrl.pathname.startsWith("/api/")
+    && !targetUrl.pathname.startsWith("/api/v1/")
+    && targetUrl.pathname !== "/api/health";
+  if (isPlatformApi) {
+    const key = headers.get("X-OwnAgent-Platform-Key") || getPlatformApiKey();
+    if (key) {
+      const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(targetUrl.hostname);
+      if (targetUrl.protocol !== "https:" && !isLocalHost) {
+        throw new Error("平台密钥只能通过 HTTPS 发送；请使用 HTTPS 访问前端和后端 API");
+      }
+      headers.set("X-OwnAgent-Platform-Key", key);
+    }
+  }
+  return fetch(target, { ...init, headers });
 };
+
+export const platformApiFetch = apiFetch;
+
+export async function verifyPlatformApiKey(key: string): Promise<void> {
+  const trimmed = key.trim();
+  if (!trimmed) throw new Error("请输入平台访问密钥");
+  const response = await apiFetch("/api/platform/identity", {
+    headers: { "X-OwnAgent-Platform-Key": trimmed },
+  });
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body = await response.json();
+      detail = body?.error?.message || body?.message || "";
+    } catch {
+      detail = await response.text().catch(() => "");
+    }
+    if (response.status === 503) {
+      throw new Error("后端尚未配置 OWNAGENT_PLATFORM_API_KEY，请先在服务端设置平台访问密钥");
+    }
+    if (response.status === 401 || response.status === 403) throw new Error("平台访问密钥不正确");
+    throw new Error(detail || `验证失败（HTTP ${response.status}）`);
+  }
+}
 
 export interface ChatStreamPayload {
   sessionId?: string;
