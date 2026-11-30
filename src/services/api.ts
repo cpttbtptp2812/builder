@@ -98,7 +98,7 @@ export async function fetchAgentsApi(): Promise<AgentItem[]> {
     selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
       (typeof item.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(item.selectedToolsJson); return Array.isArray(value) ? value : undefined; } catch { return undefined; } })() : undefined),
     kbCount: typeof item.kbCount === "number" ? item.kbCount : undefined,
-    enableMemory: item.enableMemory !== false,
+    enableMemory: item.enableMemory === true,
     status: item.status === "PUBLISHED" || item.status === "DRAFT" || item.status === "OFFLINE" ? item.status : "OFFLINE",
     updatedAt: item.updatedAt || item.createdAt ? new Date(item.updatedAt || item.createdAt).toLocaleDateString() : "—",
   }));
@@ -119,7 +119,7 @@ export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem
       toolsCount: typeof agent.toolsCount === "number" ? agent.toolsCount : 0,
       selectedToolsJson: JSON.stringify(agent.selectedTools ?? []),
       
-      enableMemory: agent.enableMemory !== false,
+      enableMemory: agent.enableMemory === true,
       status: agent.status || "PUBLISHED",
     }),
   });
