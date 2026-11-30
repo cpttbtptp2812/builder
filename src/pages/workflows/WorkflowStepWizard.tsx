@@ -129,7 +129,10 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         if (fresh.skills) setSkills(fresh.skills as any);
         if (fresh.mcpServers) setMcpServers(fresh.mcpServers);
       })
-      .catch((err) => console.warn("Fetch fresh workflow definition failed", err));
+      .catch((err) => {
+        console.error("Fetch fresh workflow definition failed", err);
+        message.error("读取工作流配置失败，请检查连接后重试");
+      });
   }, [workflow?.id]);
 
   // 保存全部配置（真实保存至数据库）
@@ -140,11 +143,11 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
     }
     const updatedWorkflow: PipelineItem = {
       ...(workflow || {
-        id: `wf-${Date.now()}`,
+        id: "",
         name,
         description,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: "—",
+        updatedAt: "—",
         category: "",
         badge: "",
         tags: [],
@@ -153,7 +156,6 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
       }),
       name,
       description,
-      status: "active",
       gitRepositories: gitRepos,
       mcpServers,
       skills: skills as any,
@@ -168,7 +170,6 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         prompts,
       },
       promptTemplate: systemPrompt,
-      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -316,7 +317,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
                 }}
               >
                 <span className="cyber-radar-dot-green" style={{ width: 5, height: 5 }} />
-                <span>在线就绪</span>
+                <span>配置编辑中</span>
               </div>
             </div>
 
@@ -372,12 +373,12 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
                 <strong style={{ color: "#4f46e5" }}>{skills.filter((s) => s.enabled).length} 项</strong>
               </div>
               <div className="cyber-telemetry-pill">
-                <span>网络延迟:</span>
-                <strong style={{ color: "#10b981" }}>18ms</strong>
+                <span>执行节点:</span>
+                <strong style={{ color: "#0f172a" }}>{workflow?.steps?.length ?? 0} 个</strong>
               </div>
               <div className="cyber-telemetry-pill">
-                <span>服务端口:</span>
-                <strong style={{ color: "#0284c7" }}>:8080</strong>
+                <span>协同通道:</span>
+                <strong style={{ color: "#0f172a" }}>{mcpServers.filter((server) => server.enabled).length} 个</strong>
               </div>
             </div>
           </div>
