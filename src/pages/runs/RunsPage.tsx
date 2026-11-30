@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertCircle, CheckCircle2, Clock3, Download, KeyRound, RefreshCw, Search, X, XCircle } from "lucide-react";
+import { apiFetch } from "@/services/api";
 
 type TraceSpan = {
   traceId: string;
@@ -143,7 +144,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
       if (refreshInFlight) return;
       refreshInFlight = true;
       try {
-        const response = await fetch(`${API_BASE}/api/v1/runs/${encodeURIComponent(run.runId)}`, {
+        const response = await apiFetch(`${API_BASE}/api/v1/runs/${encodeURIComponent(run.runId)}`, {
           headers: { Authorization: `Bearer ${apiKey.trim()}`, Accept: "application/json" },
           signal: controller.signal,
         });
@@ -161,7 +162,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
 
     const connect = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/v1/traces/${encodeURIComponent(run.traceId)}/events`, {
+        const response = await apiFetch(`${API_BASE}/api/v1/traces/${encodeURIComponent(run.traceId)}/events`, {
           headers: { Authorization: `Bearer ${apiKey.trim()}`, Accept: "text/event-stream" },
           signal: controller.signal,
         });
@@ -219,7 +220,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setJudgeResult(null);
     const loadHistory = async () => {
       try {
-        const response = await fetch(API_BASE + "/api/v1/traces/" + encodeURIComponent(run.traceId) + "/evaluations", {
+        const response = await apiFetch(API_BASE + "/api/v1/traces/" + encodeURIComponent(run.traceId) + "/evaluations", {
           headers: { Authorization: "Bearer " + apiKey.trim(), Accept: "application/json" },
           signal: controller.signal,
         });
@@ -275,7 +276,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setDetailLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/runs/${encodeURIComponent(runId)}`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/runs/${encodeURIComponent(runId)}`, {
         headers: { Authorization: `Bearer ${key.trim()}`, Accept: "application/json" },
       });
       if (!response.ok) {
@@ -300,7 +301,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setJudgeError("");
     setJudgeResult(null);
     try {
-      const response = await fetch(`${API_BASE}/api/v1/traces/${encodeURIComponent(selected.run.traceId)}/judge`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/traces/${encodeURIComponent(selected.run.traceId)}/judge`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey.trim()}`,
@@ -346,7 +347,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setChatRunJudge(null);
     setChatRunJudgeError("");
     try {
-      const response = await fetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(runId));
+      const response = await apiFetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(runId));
       if (!response.ok) throw new Error("读取内置 Run 详情失败（HTTP " + response.status + "）");
       const detail = await response.json();
       setSelectedChatRunDetail(detail);
@@ -357,7 +358,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
 
   const loadInternalChatRuns = async (sessionId: string, preferredRunId?: string | null) => {
     try {
-      const response = await fetch(API_BASE + "/api/chat/runs?sessionId=" + encodeURIComponent(sessionId));
+      const response = await apiFetch(API_BASE + "/api/chat/runs?sessionId=" + encodeURIComponent(sessionId));
       if (!response.ok) throw new Error("读取内置运行记录失败（HTTP " + response.status + "）");
       const rows = await response.json();
       const nextRuns = Array.isArray(rows) ? rows : [];
@@ -389,7 +390,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
       ? [...chatMessages.slice(0, assistantIndex)].reverse().find((message: any) => message.role === "user")
       : null;
     try {
-      const response = await fetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(selectedChatRunId) + "/judge", {
+      const response = await apiFetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(selectedChatRunId) + "/judge", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
@@ -412,7 +413,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
   const loadInternalChatMessages = async (sessionId: string) => {
     setChatLoading(true);
     try {
-      const response = await fetch(API_BASE + "/api/chat/messages?sessionId=" + encodeURIComponent(sessionId));
+      const response = await apiFetch(API_BASE + "/api/chat/messages?sessionId=" + encodeURIComponent(sessionId));
       if (!response.ok) throw new Error("读取内置对话失败（HTTP " + response.status + "）");
       const rows = await response.json();
       setChatMessages((Array.isArray(rows) ? rows : []).map((message: any) => ({
@@ -436,7 +437,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setChatLoading(true);
     setError("");
     try {
-      const response = await fetch(API_BASE + "/api/chat/sessions");
+      const response = await apiFetch(API_BASE + "/api/chat/sessions");
       if (!response.ok) throw new Error("读取内置会话失败（HTTP " + response.status + "）");
       const rows = await response.json();
       const sessions = Array.isArray(rows) ? rows : [];
@@ -469,7 +470,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     let active = true;
     const refresh = async () => {
       try {
-        const response = await fetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(selectedChatRunId));
+        const response = await apiFetch(API_BASE + "/api/chat/runs/" + encodeURIComponent(selectedChatRunId));
         if (!response.ok) return;
         const detail = await response.json();
         if (!active) return;
@@ -507,7 +508,7 @@ export default function RunsPage({ onClose, initialChatSessionId, initialChatRun
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/runs`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/runs`, {
         headers: { Authorization: `Bearer ${apiKey.trim()}`, Accept: "application/json" },
       });
       if (!response.ok) {
