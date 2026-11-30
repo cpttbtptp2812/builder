@@ -241,7 +241,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
     }
   };
 
-  // 4 步向导定义 (严格 4 字标题，告别截断与外设黑话)
+  // Configuration steps, including the executable node graph
   const stepsList = [
     {
       key: "repo" as const,
@@ -278,6 +278,15 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
       icon: <AppstoreAddOutlined />,
       color: "#d97706",
       badgeColor: "#fffbeb",
+    },
+    {
+      key: "execution" as const,
+      stepNum: "05",
+      title: "执行节点",
+      sub: topologyText.trim() && topologyText.trim() !== "[]" ? "已配置执行拓扑" : "尚未配置执行节点",
+      icon: <ToolOutlined />,
+      color: "#0f766e",
+      badgeColor: "#f0fdfa",
     },
   ];
 
