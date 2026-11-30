@@ -53,12 +53,12 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   onSave,
 }) => {
   // 当前处于哪一个步骤 (全新重构 4 步向导：代码仓库 -> 角色准则 -> 专项排查 -> 协同通知)
-  const [activeTab, setActiveTab] = useState<"repo" | "prompt" | "skills" | "integrations">("repo");
+  const [activeTab, setActiveTab] = useState<"repo" | "prompt" | "skills" | "integrations" | "execution">("repo");
   // 步骤横向物理滑动方向 (前进向左滑入，后退向右滑入)
   const [slideDirection, setSlideDirection] = useState<"forward" | "backward">("forward");
 
-  const handleTabChange = (newTab: "repo" | "prompt" | "skills" | "integrations") => {
-    const order = { repo: 0, prompt: 1, skills: 2, integrations: 3 };
+  const handleTabChange = (newTab: "repo" | "prompt" | "skills" | "integrations" | "execution") => {
+    const order = { repo: 0, prompt: 1, skills: 2, integrations: 3, execution: 4 };
     if (order[newTab] > order[activeTab]) {
       setSlideDirection("forward");
     } else if (order[newTab] < order[activeTab]) {
@@ -103,6 +103,8 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   const [mcpServers, setMcpServers] = useState<McpServerConfig[]>(
     workflow?.mcpServers || []
   );
+  const [topologyText, setTopologyText] = useState(() => JSON.stringify(workflow?.steps || [], null, 2));
+  const [topologyError, setTopologyError] = useState<string | null>(null);
 
   // 挂载时从数据库动态拉取最新定义，确保 100% 数据库一致 (优先服务端 dslJson 唯一真实数据源)
   useEffect(() => {
@@ -128,6 +130,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         }
         if (fresh.skills) setSkills(fresh.skills as any);
         if (fresh.mcpServers) setMcpServers(fresh.mcpServers);
+        setTopologyText(JSON.stringify(fresh.steps || [], null, 2));
       })
       .catch((err) => {
         console.error("Fetch fresh workflow definition failed", err);
