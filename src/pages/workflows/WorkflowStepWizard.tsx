@@ -107,7 +107,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   const [topologyError, setTopologyError] = useState<string | null>(null);
   const [persistedWorkflow, setPersistedWorkflow] = useState<PipelineItem | null>(workflow ?? null);
 
-  // 挂载时从数据库动态拉取最新定义，确保 100% 数据库一致 (优先服务端 dslJson 唯一真实数据源)
+  // Load the latest saved definition from the backend when editing an existing workflow.
   useEffect(() => {
     if (!workflow?.id) return;
     fetchWorkflowDefinitionApi(workflow.id)
@@ -286,7 +286,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
       key: "execution" as const,
       stepNum: "05",
       title: "执行节点",
-      sub: topologyText.trim() && topologyText.trim() !== "[]" ? "已配置执行拓扑" : "尚未配置执行节点",
+      sub: topologyNodeCount === "无效" ? "JSON 格式无效" : topologyNodeCount > 0 ? "已填写 " + topologyNodeCount + " 个节点" : "尚未配置执行节点",
       icon: <ToolOutlined />,
       color: "#0f766e",
       badgeColor: "#f0fdfa",
@@ -294,6 +294,14 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   ];
 
   const currentIdx = stepsList.findIndex((s) => s.key === activeTab);
+  const topologyNodeCount = (() => {
+    try {
+      const parsed = JSON.parse(topologyText || "[]");
+      return Array.isArray(parsed) ? parsed.length : "无效";
+    } catch {
+      return "无效";
+    }
+  })();
 
   return (
     <div
@@ -443,7 +451,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
               </div>
               <div className="cyber-telemetry-pill">
                 <span>执行节点:</span>
-                <strong style={{ color: "#0f172a" }}>{workflow?.steps?.length ?? 0} 个</strong>
+                <strong style={{ color: "#0f172a" }}>{topologyNodeCount} 个</strong>
               </div>
               <div className="cyber-telemetry-pill">
                 <span>协同通道:</span>
