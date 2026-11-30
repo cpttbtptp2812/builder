@@ -494,11 +494,6 @@ export default function App() {
               agents={agents}
               onBack={() => setCurrentView("workflows")}
               onSave={handleSaveWorkflow}
-              onSaveAndLaunch={async (saved, prompt) => {
-                await handleSaveWorkflow(saved);
-                setCurrentView("chat");
-                if (prompt) setInitialChatPrompt({ prompt, autoSend: true });
-              }}
             />
           )}
 

@@ -128,7 +128,10 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         if (fresh.skills) setSkills(fresh.skills as any);
         if (fresh.mcpServers) setMcpServers(fresh.mcpServers);
       })
-      .catch((err) => console.warn("Fetch fresh workflow definition failed", err));
+      .catch((err) => {
+        console.error("Fetch fresh workflow definition failed", err);
+        message.error("工作流详情加载失败，请检查连接后重试。");
+      });
   }, [workflow?.id]);
 
   // 保存全部配置（真实保存至数据库）
@@ -164,7 +167,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         suggestions,
         variables: [],
         safetyRules: [],
-        userPromptTemplate: systemPrompt,
+        userPromptTemplate: nextSystemPrompt,
         prompts: nextPrompts,
       },
       promptTemplate: nextSystemPrompt,
@@ -501,7 +504,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
             onClick={handleSaveAll}
             style={{ width: "100%", height: 40 }}
           >
-            保存配置并生效
+            保存工作流配置
           </StudioButton>
         </div>
       </aside>

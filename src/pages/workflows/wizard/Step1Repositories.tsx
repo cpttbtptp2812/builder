@@ -84,13 +84,22 @@ const getSavedAccounts = (): SavedGitAccount[] => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const list: SavedGitAccount[] = JSON.parse(raw);
-    return list.filter(
-      (a) =>
+    const safeList = list
+      .filter((a) =>
         !a.id.includes("preset") &&
         !a.name.includes("魔术师") &&
         !a.name.includes("腾讯云") &&
         !a.name.includes("17301@")
-    );
+      )
+      .map((account) => {
+        const { token: _token, sshKey: _sshKey, ...safeAccount } = account;
+        return safeAccount;
+      });
+    // Migrate old browser storage and remove secrets that earlier versions persisted in plaintext.
+    if (list.some((account) => account.token || account.sshKey)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeList));
+    }
+    return safeList;
   } catch {
     return [];
   }
@@ -99,10 +108,9 @@ const getSavedAccounts = (): SavedGitAccount[] => {
 const saveAccountToHistory = (account: SavedGitAccount) => {
   try {
     const existing = getSavedAccounts();
-    const filtered = existing.filter(
-      (a) => a.id !== account.id && (account.token ? a.token !== account.token : true)
-    );
-    const updated = [account, ...filtered].slice(0, 5);
+    const filtered = existing.filter((a) => a.id !== account.id);
+    const { token: _token, sshKey: _sshKey, ...safeAccount } = account;
+    const updated = [safeAccount, ...filtered].slice(0, 5);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   } catch {}
 };
@@ -253,7 +261,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
     setSavedAccounts(getSavedAccounts());
   };
 
-  // 打开新增代码库：若历史账号池已有已验证 Token，自动沿用凭据直达第 2 步，免除反复登录
+  // 打开新增代码库：历史账号只保存非敏感资料，Token / SSH 私钥需在当前会话重新输入
   const handleOpenAdd = () => {
     const accounts = getSavedAccounts();
     setSavedAccounts(accounts);
@@ -364,38 +372,22 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
     }
   }, [stage, authType, currentToken, userRepoList.length]);
 
-  // 一键选用真实历史保存账号
+  // 历史账号只用于识别账号；凭证从不从浏览器持久化缓存恢复。
   const handleSelectSavedAccount = (acc: SavedGitAccount) => {
     setActiveAccountId(acc.id);
     setAuthType(acc.type);
-    form.setFieldsValue({ authType: acc.type });
-
-    if (acc.type === "token" && acc.token) {
-      form.setFieldsValue({ accessToken: acc.token });
-      setCurrentToken(acc.token);
-      if (acc.login) {
-        setUserProfile({
-          ok: true,
-          login: acc.login,
-          name: acc.name,
-          avatarUrl: acc.avatarUrl,
-        });
-      }
-      // 预先拉取名下项目，保障无缝切换到第2步直接有数据
-      loadUserRepositories(acc.token);
-    } else if (acc.type === "ssh") {
-      setUserProfile(null);
-      if (acc.sshKey && acc.sshKey !== "SYSTEM") {
-        setCustomSshKey(acc.sshKey);
-        setSshInputMode("custom");
-        form.setFieldsValue({ sshKey: acc.sshKey });
-      } else {
-        setSshInputMode("server");
-      }
+    setCurrentToken("");
+    setCustomSshKey("");
+    setUserProfile(null);
+    form.setFieldsValue({ authType: acc.type, accessToken: "", sshKey: "" });
+    if (acc.type === "none") {
+      setStage("configure");
+      setRepoInputMode("manual");
+      message.info("已选择公开仓库模式");
     } else {
-      setUserProfile(null);
+      setStage("login");
+      message.info("为保护凭证安全，请重新输入 Token 或 SSH 私钥。浏览器不保存这些秘密。");
     }
-    message.success(`已切换账号凭据：${acc.name}`);
   };
 
   // 删除某条历史账号记录
@@ -2481,7 +2473,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                             #{repo.lastCommitSha}
                           </span>
                           <span style={{ color: "#94a3b8", fontSize: 10.5 }}>
-                            {repo.lastCommitAuthor} · {repo.lastCommitTime || "刚刚"}
+                            {repo.lastCommitAuthor || "作者未提供"} · {repo.lastCommitTime || "时间未提供"}
                           </span>
                         </div>
                         <div style={{ color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

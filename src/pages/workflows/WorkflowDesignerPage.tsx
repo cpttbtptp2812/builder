@@ -7,7 +7,6 @@ export interface WorkflowDesignerPageProps {
   agents: AgentItem[];
   onBack: () => void;
   onSave?: (saved: PipelineItem) => Promise<PipelineItem | void> | PipelineItem | void;
-  onSaveAndLaunch?: (saved: PipelineItem, prompt?: string) => Promise<void> | void;
 }
 
 export const WorkflowDesignerPage: React.FC<WorkflowDesignerPageProps> = (props) => {

@@ -181,8 +181,8 @@ export default function AgentsListPage({
             />
           </div>
           <div className="flex items-center gap-5 text-xs text-slate-500 font-medium">
-            <span>智能体总数: <strong className="text-slate-900">{agents.length}</strong></span>
-            <span>已发布生产: <strong className="text-emerald-600">{agents.filter((a) => a.status === "PUBLISHED").length}</strong></span>
+            <span>Agent 总数: <strong className="text-slate-900">{agents.length}</strong></span>
+            <span>已发布: <strong className="text-emerald-600">{agents.filter((a) => a.status === "PUBLISHED").length}</strong></span>
           </div>
         </div>
 
@@ -217,7 +217,7 @@ export default function AgentsListPage({
                       : "bg-slate-100 text-slate-500 border-slate-200"
                   }`}
                 >
-                  {agent.status === "PUBLISHED" ? "已发布运行" : "草稿中"}
+                  {agent.status === "PUBLISHED" ? "已发布" : agent.status === "DRAFT" ? "草稿" : "状态未知"}
                 </span>
               </div>
 
@@ -324,16 +324,13 @@ export default function AgentsListPage({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-slate-700 font-semibold">模型底座</label>
-                    <select
+                    <input
+                      type="text"
                       value={formModel}
                       onChange={(e) => setFormModel(e.target.value)}
+                      placeholder="输入真实模型 ID；留空使用系统默认模型"
                       className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mt-1 outline-none font-mono"
-                    >
-                      <option value="deepseek-chat">DeepSeek-V3</option>
-                      <option value="deepseek-reasoner">DeepSeek-R1</option>
-                      <option value="gpt-4o">OpenAI GPT-4o</option>
-                      <option value="qwen-2.5-72b">通义千问 72B</option>
-                    </select>
+                    />
                   </div>
                   <div>
                     <label className="text-xs text-slate-700 font-semibold">采样温度 ({formTemp})</label>

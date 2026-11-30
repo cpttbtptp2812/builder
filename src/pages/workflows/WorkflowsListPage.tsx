@@ -134,10 +134,10 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
       <WorkflowStepWizard
         workflow={activeWorkflow}
         onBack={() => setViewMode("hub")}
-        onSave={async (saved) => {
-          const persisted = onSaveWorkflow ? await onSaveWorkflow(saved) : saved;
+        onSave={onSaveWorkflow ? async (saved) => {
+          const persisted = await onSaveWorkflow(saved);
           if (persisted) setActiveWorkflow(persisted);
-        }}
+        } : undefined}
       />
     );
   }
