@@ -464,13 +464,11 @@ export interface RagRecallItem {
 }
 
 export async function fetchKnowledgeChunksApi(): Promise<KnowledgeChunkItem[]> {
-  try {
-    const res = await apiFetch("/api/knowledge/all");
-    if (!res.ok) throw new Error("Failed to fetch knowledge");
-    return await res.json();
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/knowledge/all");
+  if (!res.ok) throw new Error(`读取知识库失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("知识库接口返回格式无效");
+  return data;
 }
 
 export async function uploadKnowledgeChunkApi(
@@ -520,27 +518,24 @@ export async function searchKnowledgeApi(query: string): Promise<RagRecallItem[]
 // 6. 全链路审计日志 API
 // ==========================================
 export async function fetchAuditLogsApi(): Promise<AuditLogItem[]> {
-  try {
-    const res = await apiFetch("/api/audit/logs");
-    if (!res.ok) throw new Error("Failed to fetch logs");
-    const data = await res.json();
-    return data.map((l: any) => ({
-      id: l.id,
-      time: l.time,
-      agentName: l.agentName,
-      eventType: l.eventType,
-      toolName: l.toolName,
-      parameters: l.parameters,
-      model: l.model,
-      duration: l.duration,
-      tokensIn: l.tokensIn || 0,
-      tokensOut: l.tokensOut || 0,
-      isRealUsage: l.isRealUsage === true,
-      status: l.status,
-    }));
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/audit/logs");
+  if (!res.ok) throw new Error(`读取审计日志失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("审计日志接口返回格式无效");
+  return data.map((l: any) => ({
+    id: l.id,
+    time: l.time,
+    agentName: l.agentName,
+    eventType: l.eventType,
+    toolName: l.toolName,
+    parameters: l.parameters,
+    model: l.model,
+    duration: l.duration,
+    tokensIn: typeof l.tokensIn === "number" ? l.tokensIn : undefined,
+    tokensOut: typeof l.tokensOut === "number" ? l.tokensOut : undefined,
+    isRealUsage: l.isRealUsage === true,
+    status: l.status,
+  }));
 }
 
 // ==========================================
@@ -603,13 +598,11 @@ export async function decideApprovalApi(
 }
 
 export async function fetchApprovalTicketsApi(): Promise<any[]> {
-  try {
-    const res = await apiFetch("/api/approval/tickets");
-    if (!res.ok) return [];
-    return await res.json();
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/approval/tickets");
+  if (!res.ok) throw new Error(`读取审批记录失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("审批记录接口返回格式无效");
+  return data;
 }
 
 // ==========================================
