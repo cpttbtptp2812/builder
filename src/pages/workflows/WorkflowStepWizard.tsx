@@ -113,6 +113,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
     fetchWorkflowDefinitionApi(workflow.id)
       .then((fresh) => {
         if (!fresh) return;
+        setPersistedWorkflow(fresh);
         if (fresh.name) setName(fresh.name);
         if (fresh.description) setDescription(fresh.description);
         if (fresh.gitRepositories) {
