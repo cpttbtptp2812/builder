@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Col, Empty, Input, Row, Space, Tag, Typography } from "antd";
-import { PlusOutlined, SearchOutlined, SlidersOutlined, PlayCircleOutlined } from "@ant-design/icons";
+import { PlusOutlined, SearchOutlined, SlidersOutlined, PlayCircleOutlined, CommentOutlined } from "@ant-design/icons";
 import { PipelineItem } from "../../types/platform";
 import WorkflowStepWizard from "./WorkflowStepWizard";
 
@@ -252,8 +252,13 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                       </div>
                     )}
 
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
-                      <Button size="small" icon={<SlidersOutlined />} onClick={() => handleEdit(workflow)}>编辑配置</Button>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                      <Space size={6}>
+                        <Button size="small" icon={<SlidersOutlined />} onClick={() => handleEdit(workflow)}>编辑配置</Button>
+                        {workflow.promptTemplate?.trim() && onFillPrompt && (
+                          <Button size="small" icon={<CommentOutlined />} onClick={() => onFillPrompt(workflow)}>在对话中使用</Button>
+                        )}
+                      </Space>
                       <Button
                         size="small"
                         type="primary"
