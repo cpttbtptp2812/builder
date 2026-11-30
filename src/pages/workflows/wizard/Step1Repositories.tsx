@@ -2306,7 +2306,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
 
               const branchList = repo.branch
                 ? repo.branch.split(",").map((s) => s.trim()).filter(Boolean)
-                : ["main"];
+                : [];
 
               return (
                 <div
@@ -2416,7 +2416,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                     <div style={{ marginTop: 10 }}>
                       <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>🌿 守护分支清单:</div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                        {branchList.map((b) => (
+                        {branchList.length > 0 ? branchList.map((b) => (
                           <Tag
                             key={b}
                             style={{
@@ -2431,7 +2431,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                           >
                             🌿 {b}
                           </Tag>
-                        ))}
+                        )) : <span style={{ fontSize: 11, color: "#94a3b8" }}>分支未获取</span>}
                       </div>
                     </div>
 
@@ -2452,7 +2452,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                             #{repo.lastCommitSha}
                           </span>
                           <span style={{ color: "#94a3b8", fontSize: 10.5 }}>
-                            {repo.lastCommitAuthor} · {repo.lastCommitTime || "时间未获取"}
+                            {repo.lastCommitAuthor || "作者未获取"} · {repo.lastCommitTime || "时间未获取"}
                           </span>
                         </div>
                         <div style={{ color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
