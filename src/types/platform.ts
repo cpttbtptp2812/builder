@@ -169,7 +169,7 @@ export interface AgentItem {
   systemPrompt: string;
   toolsCount: number;
   selectedTools?: string[];
-  kbCount: number;
+  kbCount?: number;
   enableMemory: boolean;
   status: "PUBLISHED" | "DRAFT" | "OFFLINE";
   updatedAt: string;
