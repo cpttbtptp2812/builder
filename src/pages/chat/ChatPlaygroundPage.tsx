@@ -39,6 +39,7 @@ import {
   streamChatFromBackend,
   decideApprovalApi,
   SessionItem,
+  apiFetch,
 } from "../../services/api";
 import { useToast } from "@/context/ToastContext";
 import type { ExecutionTraceData } from "@/components/chat/TraceInspectorDrawer";
@@ -291,7 +292,7 @@ export default function ChatPlaygroundPage({
       .finally(() => setSessionBootstrapReady(true));
 
     const refreshModelAndConfig = () => {
-      fetch("/api/settings/config")
+      apiFetch("/api/settings/config")
         .then((res) => (res.ok ? res.json() : null))
         .then((cfg) => {
           if (cfg) {
@@ -305,7 +306,7 @@ export default function ChatPlaygroundPage({
         })
         .catch(() => setIsBackendConnected(false));
 
-      fetch("/api/system/model-probe")
+      apiFetch("/api/system/model-probe")
         .then((res) => (res.ok ? res.json() : null))
         .then((probe) => {
           if (probe) {
@@ -510,7 +511,7 @@ export default function ChatPlaygroundPage({
       abortControllerRef.current = null;
     }
     if (currentSessionId) {
-      fetch(`/api/chat/abort?sessionId=${encodeURIComponent(currentSessionId)}`, { method: "POST" }).catch(() => { });
+      apiFetch(`/api/chat/abort?sessionId=${encodeURIComponent(currentSessionId)}`, { method: "POST" }).catch(() => { });
     }
     isGeneratingRef.current = false;
     setIsGenerating(false);
