@@ -14,16 +14,9 @@ import {
   EyeOff,
   RefreshCw,
   ChevronDown,
-  ShieldAlert,
-  ShieldCheck,
   Zap,
 } from "lucide-react";
-import {
-  fetchFailoverStatusApi,
-  toggleFailoverTimeoutApi,
-  resetFailoverApi,
-  FailoverStatusResponse,
-} from "@/services/api";
+import { fetchFailoverStatusApi, FailoverStatusResponse, platformApiFetch } from "@/services/api";
 import { useToast } from "@/context/ToastContext";
 
 interface QuickPreset {
@@ -108,10 +101,11 @@ const QUICK_PRESETS: QuickPreset[] = [
 
 export default function SettingsPage() {
   const toast = useToast();
-  const [baseUrl, setBaseUrl] = useState("https://dashscope.aliyuncs.com/compatible-mode/v1");
+  const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [modelName, setModelName] = useState("qwen-plus");
-  const [embeddingModel, setEmbeddingModel] = useState("text-embedding-v3");
+  const [modelName, setModelName] = useState("");
+  const [embeddingModel, setEmbeddingModel] = useState("");
+  const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
 
   const [showKey, setShowKey] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -131,53 +125,29 @@ export default function SettingsPage() {
 
   const [serviceStatus, setServiceStatus] = useState("正在检测后端连接... 🟡");
 
-  // Failover 网关与演练状态
+  // Runtime circuit status is read-only; no synthetic timeout or rate-limit injection is exposed.
   const [failoverInfo, setFailoverInfo] = useState<FailoverStatusResponse | null>(null);
-  const [isTogglingTimeout, setIsTogglingTimeout] = useState(false);
 
   const loadFailoverStatus = () => {
     fetchFailoverStatusApi()
       .then(setFailoverInfo)
-      .catch(() => {});
-  };
-
-  const handleToggleFailoverTimeout = async () => {
-    setIsTogglingTimeout(true);
-    try {
-      const res = await toggleFailoverTimeoutApi();
-      setFailoverInfo(res);
-      toast.success(res.isTimeoutSimulated ? "已开启上游超时熔断注入" : "已恢复正常网络状态", "容灾切换");
-    } catch (e: any) {
-      toast.error(e.message || "切换失败", "容灾设置异常");
-    } finally {
-      setIsTogglingTimeout(false);
-    }
-  };
-
-  const handleResetFailover = async () => {
-    try {
-      const res = await resetFailoverApi();
-      setFailoverInfo(res);
-      toast.success("已重置容灾状态至主通道模式", "重置成功");
-    } catch (e: any) {
-      toast.error(e.message || "重置失败", "重置异常");
-    }
+      .catch(() => setFailoverInfo(null));
   };
 
   // 初始化加载当前系统配置
   useEffect(() => {
     loadFailoverStatus();
-    fetch("/api/settings/config")
+    platformApiFetch("/api/settings/config")
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: any) => {
         if (data.LLM_BASE_URL) setBaseUrl(data.LLM_BASE_URL);
-        if (data.LLM_API_KEY && data.LLM_API_KEY !== "ollama") setApiKey(data.LLM_API_KEY);
+        setApiKeyConfigured(data.LLM_API_KEY_CONFIGURED === "true");
         if (data.LLM_MODEL) setModelName(data.LLM_MODEL);
         if (data.EMBEDDING_MODEL) setEmbeddingModel(data.EMBEDDING_MODEL);
       })
       .catch(() => {});
 
-    fetch("/api/health")
+    platformApiFetch("/api/health")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && (data.status === "UP" || data.ok === true || data.status === "ok")) {
@@ -216,7 +186,7 @@ export default function SettingsPage() {
     setFetchMsg(null);
 
     try {
-      const res = await fetch("/api/settings/fetch-models", {
+      const res = await platformApiFetch("/api/settings/fetch-models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -272,7 +242,7 @@ export default function SettingsPage() {
 
     try {
       // 1. 先进行真实连通性测试 (支持透传服务商所有真实报错)
-      const testRes = await fetch("/api/settings/test-llm", {
+      const testRes = await platformApiFetch("/api/settings/test-llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -296,7 +266,7 @@ export default function SettingsPage() {
       setTestResult(resData);
 
       // 2. 无论是否连通，只要用户点击保存，都持久化写入数据库
-      const saveRes = await fetch("/api/settings/config", {
+      const saveRes = await platformApiFetch("/api/settings/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -307,8 +277,13 @@ export default function SettingsPage() {
         }),
       });
 
+      if (!saveRes.ok) throw new Error(`配置保存失败（HTTP ${saveRes.status}）`);
       if (saveRes.ok) {
         setIsSaved(true);
+        if (cleanApiKey) {
+          setApiKeyConfigured(true);
+          setApiKey("");
+        }
         const probeDetail = {
           connected: resData.ok === true,
           provider: cleanBaseUrl.includes("11434")
@@ -439,7 +414,7 @@ export default function SettingsPage() {
               <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                 <Key className="w-4 h-4 text-amber-600" />
                 <span>API 密钥 (API Key)</span>
-                <span className="text-rose-500">*</span>
+                {apiKeyConfigured && <span className="text-emerald-600 text-[10px]">已配置</span>}
               </label>
               <button
                 type="button"
@@ -455,12 +430,12 @@ export default function SettingsPage() {
                 type={showKey ? "text" : "password"}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={matchedPreset ? matchedPreset.placeholder : "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+                placeholder={apiKeyConfigured ? "已保存密钥；留空保留，输入新 Key 替换" : (matchedPreset ? matchedPreset.placeholder : "输入服务商提供的 API Key（本地 Ollama 可留空）")}
                 className="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition"
               />
             </div>
             <p className="text-[11px] text-slate-400">
-              密钥仅安全保存在您的本地后端数据库中，浏览器不直连第三方服务，杜绝泄露与盗刷。
+              {apiKeyConfigured ? "服务端已保存密钥；留空表示保留现有密钥，输入新值可替换。密钥不会从服务端回传到浏览器。" : "尚未配置密钥；本地 Ollama 等无需 Key 的服务可留空，其它服务商通常需要 API Key。"}
             </p>
           </div>
 
@@ -618,84 +593,35 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* ═══════════ 多模型高可用容灾与断路器网关 (Failover Control) ═══════════ */}
-          <div className="mt-6 p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-sm font-black tracking-wide">
-                  多模型高可用容灾与断路器网关 (Failover Gateway)
-                </h3>
+          {/* Only factual circuit state is shown. No simulated availability claim. */}
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">模型网关运行状态</h3>
+                <p className="mt-1 text-[11px] text-slate-500">显示运行时记录的断路器状态；备用通道是否可用，以实际调用结果为准。</p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-400 font-mono">断路器状态:</span>
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full font-mono flex items-center gap-1 ${
-                    failoverInfo?.circuitState === "CLOSED"
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                      : failoverInfo?.circuitState === "OPEN"
-                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse"
-                      : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      failoverInfo?.circuitState === "CLOSED"
-                        ? "bg-emerald-400"
-                        : failoverInfo?.circuitState === "OPEN"
-                        ? "bg-rose-400"
-                        : "bg-amber-400"
-                    }`}
-                  />
-                  {failoverInfo?.circuitState || "CLOSED"}
-                </span>
-              </div>
+              <span className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700">
+                {failoverInfo?.circuitState || "尚无状态数据"}
+              </span>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/70 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold">主通道 (Primary)</span>
-                <div className="font-semibold text-slate-200">
-                  {failoverInfo?.primaryChannel || "阿里云通义千问 (Qwen-Plus)"}
+            {failoverInfo ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="text-[10px] text-slate-500 mb-1">当前主通道</div>
+                  <div className="font-semibold text-slate-800 break-all">{failoverInfo.primaryChannel || "未配置"}</div>
                 </div>
-                <div className="text-[10px] text-slate-400 font-mono">
-                  超时阈值: {failoverInfo?.timeoutThresholdMs || 3000}ms · 自动熔断
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="text-[10px] text-slate-500 mb-1">备用通道目标</div>
+                  <div className="font-semibold text-slate-800 break-all">{failoverInfo.fallbackChannel || "未配置"}</div>
                 </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/70 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold">备用通道 (Fallback)</span>
-                <div className="font-semibold text-emerald-300">
-                  {failoverInfo?.fallbackChannel || "本地私有化引擎 (Ollama / 备用模型)"}
-                </div>
-                <div className="text-[10px] text-slate-400 font-mono">
-                  故障接管延迟: &lt; 20ms · 业务零中断
+                <div className="rounded-xl border border-slate-200 bg-white p-3 sm:col-span-2">
+                  <div className="text-[10px] text-slate-500 mb-1">恢复冷却窗口</div>
+                  <div className="font-semibold text-slate-800">{typeof failoverInfo.recoveryCooldownSec === "number" ? `${failoverInfo.recoveryCooldownSec} 秒` : "未提供"}</div>
                 </div>
               </div>
-            </div>
-
-            {/* 高可用双通道运行状态 */}
-            <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-              <div className="space-y-0.5">
-                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>双通道高可用自动容灾保护</span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  系统采用主备双通道热备方案，实时保障问答可用性。当主模型端点网络波动时，自动平滑切换至备用通道。
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleResetFailover}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white text-xs font-bold transition cursor-pointer"
-                >
-                  ✓ 检查并保持就绪
-                </button>
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-slate-500">暂时无法读取网关状态。该状态不会用默认值伪装为 CLOSED。</p>
+            )}
           </div>
         </div>
       </div>
