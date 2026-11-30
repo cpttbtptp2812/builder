@@ -301,18 +301,22 @@ export async function streamChatFromBackend(
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed)) handlers.onCitations(parsed);
         else if (parsed && Array.isArray(parsed.items)) handlers.onCitations(parsed.items, parsed);
-        else handlers.onCitations([]);
+        else if (handlers.onError) handlers.onError("Invalid citations SSE payload");
       } catch {
-        handlers.onCitations([]);
+        if (handlers.onError) handlers.onError("Invalid citations SSE payload");
       }
     } else if (event === "tool" && handlers.onToolCall) {
       try { handlers.onToolCall(JSON.parse(data)); }
-      catch { handlers.onToolCall({ tool: data }); }
+      catch {
+        if (handlers.onError) handlers.onError("Invalid tool-call SSE payload");
+      }
     } else if (event === "delta" && handlers.onDelta) {
       handlers.onDelta(data);
     } else if (event === "finish" && handlers.onFinish) {
       try { handlers.onFinish(JSON.parse(data)); }
-      catch { handlers.onFinish({ tokens: 0, duration: "0s" }); }
+      catch {
+        if (handlers.onError) handlers.onError("Invalid finish SSE payload");
+      }
     } else if (event === "error" && handlers.onError) {
       handlers.onError(data || "后端返回了未附带详情的流式错误");
     }
