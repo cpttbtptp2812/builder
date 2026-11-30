@@ -70,7 +70,6 @@ export interface StreamEventHandlers {
   onRun?: (run: { runId: string; traceId: string; sessionId: string; source: string; status: string }) => void;
   onReasoning?: (reasoning: string) => void;
   onToolCall?: (tool: { tool: string; displayName?: string; status?: string; duration?: string; result?: any }) => void;
-  onApprovalRequired?: (ticket: { ticketId: string; sql?: string; warning?: string; status: string }) => void;
   onCitations?: (citations: any[], ragStats?: any) => void;
   onTraceStep?: (step: TraceStepData) => void;
   onAgentStep?: (step: any) => void;
@@ -297,12 +296,6 @@ export async function streamChatFromBackend(
       try { handlers.onTraceStep(JSON.parse(data)); } catch { console.warn("[api] Invalid trace_step SSE payload", data); }
     } else if (event === "reasoning" && handlers.onReasoning) {
       handlers.onReasoning(data);
-    } else if (event === "approval_required" && handlers.onApprovalRequired) {
-      try {
-        handlers.onApprovalRequired(JSON.parse(data));
-      } catch {
-        handlers.onApprovalRequired({ ticketId: data, status: "PENDING" });
-      }
     } else if (event === "citations" && handlers.onCitations) {
       try {
         const parsed = JSON.parse(data);
@@ -576,35 +569,6 @@ export async function checkBackendHealth(): Promise<{ ok: boolean; info?: any }>
 // ==========================================
 // 9. 生产级 Human-in-the-Loop 人机协同审批 API
 // ==========================================
-export async function decideApprovalApi(
-  ticketId: string,
-  action: "APPROVE" | "REJECT",
-  approver?: string
-): Promise<any> {
-  const res = await apiFetch("/api/approval/decide", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ticketId,
-      action,
-      approver: approver || "系统管理员",
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(err || "审批处理失败");
-  }
-  return await res.json();
-}
-
-export async function fetchApprovalTicketsApi(): Promise<any[]> {
-  const res = await apiFetch("/api/approval/tickets");
-  if (!res.ok) throw new Error(`读取审批记录失败（HTTP ${res.status}）`);
-  const data = await res.json();
-  if (!Array.isArray(data)) throw new Error("审批记录接口返回格式无效");
-  return data;
-}
-
 // ==========================================
 // 10. 真实 FinOps 降本指标与 Exact Hash Cache API
 // ==========================================
