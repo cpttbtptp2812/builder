@@ -287,21 +287,18 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
 
     setCurrentRepoUrl(repo.repoUrl);
     setCurrentRepoName(repo.name);
-    setCurrentToken(repo.accessToken || "");
-
-    if (repo.sshKey && repo.sshKey.trim() !== "SYSTEM" && repo.sshKey.trim() !== "") {
-      setCustomSshKey(repo.sshKey);
-      setSshInputMode("custom");
-    } else {
-      setSshInputMode("server");
-    }
+    // Stored credentials are write-only and never returned by the API.
+    // Leaving these fields blank preserves the encrypted server-side credential.
+    setCurrentToken("");
+    setCustomSshKey("");
+    setSshInputMode("custom");
 
     form.setFieldsValue({
       name: repo.name,
       repoUrl: repo.repoUrl,
       authType: curAuth,
-      accessToken: repo.accessToken,
-      sshKey: repo.sshKey,
+      accessToken: "",
+      sshKey: "",
     });
     setViewMode("editor");
   };
@@ -367,7 +364,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
         setSshInputMode("custom");
         form.setFieldsValue({ sshKey: acc.sshKey });
       } else {
-        setSshInputMode("server");
+        setSshInputMode("custom");
       }
     } else {
       setUserProfile(null);
@@ -563,7 +560,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
 
     try {
       const sshKeyToSend =
-        curAuthType === "ssh" ? (sshInputMode === "server" ? "SYSTEM" : sshKey || customSshKey) : undefined;
+        curAuthType === "ssh" ? (sshKey || customSshKey) : undefined;
       const res = await fetchRemoteBranchesApi({
         repoUrl: url.trim(),
         authType: curAuthType,
@@ -676,7 +673,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
 
       const branchList = selectedBranches.join(",");
       const sshKeyToSend =
-        authType === "ssh" ? (sshInputMode === "server" ? "SYSTEM" : values.sshKey || customSshKey) : undefined;
+        authType === "ssh" ? (values.sshKey || customSshKey) : undefined;
 
       const saved = await saveGitRepositoryApi(
         {
@@ -1283,7 +1280,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                         <Form.Item name="accessToken" noStyle>
                           <Input.Password
                             prefix={<KeyOutlined style={{ color: "#94a3b8" }} />}
-                            placeholder="粘贴您的 Personal Access Token (如 ghp_...)"
+                            placeholder={editingRepo?.accessTokenConfigured ? "已保存 Token 不会回传；留空保留现有凭证，输入新值可替换" : "粘贴您的 Personal Access Token"}
                             autoComplete="new-password"
                             spellCheck={false}
                             onPressEnter={handleVerifyLoginAndProceed}
@@ -1311,7 +1308,9 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                       </div>
 
                       <div style={{ fontSize: 12, color: "#64748b", lineHeight: 1.5 }}>
-                        💡 提示：点击右上角链接直达 GitHub 官方打勾页，在页面底部点击绿色「Generate token」按钮后，复制粘贴即可一键登录！
+                        {editingRepo?.accessTokenConfigured
+                          ? "已保存的 Token 仅在服务端加密保存，不会回传浏览器。留空将保留现有凭证；如需更换，请粘贴新 Token。"
+                          : "Token 仅在本次页面会话中暂存，并在服务端加密保存。"}
                       </div>
                     </div>
                   )}
