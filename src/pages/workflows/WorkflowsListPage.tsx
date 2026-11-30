@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Col, Empty, Input, Row, Space, Tag, Typography } from "antd";
+import { Button, Col, Empty, Input, Modal, Row, Space, Tag, Typography } from "antd";
 import { PlusOutlined, SearchOutlined, SlidersOutlined, PlayCircleOutlined, CommentOutlined } from "@ant-design/icons";
 import { PipelineItem } from "../../types/platform";
 import WorkflowStepWizard from "./WorkflowStepWizard";
@@ -15,7 +15,7 @@ type WorkflowRunResult = {
 
 interface WorkflowsListPageProps {
   workflows: PipelineItem[];
-  onLaunchWorkflow: (wf: PipelineItem) => Promise<WorkflowRunResult | void> | WorkflowRunResult | void;
+  onLaunchWorkflow: (wf: PipelineItem, inputParams: string) => Promise<WorkflowRunResult | void> | WorkflowRunResult | void;
   onFillPrompt?: (wf: PipelineItem) => void;
   onOpenCreate?: () => void;
   onOpenEdit?: (wf: PipelineItem) => void;
@@ -40,6 +40,9 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
   const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null);
   const [runResults, setRunResults] = useState<Record<string, string>>({});
   const [runErrors, setRunErrors] = useState<Record<string, string>>({});
+  const [runTarget, setRunTarget] = useState<PipelineItem | null>(null);
+  const [runInputJson, setRunInputJson] = useState("{}");
+  const [runInputError, setRunInputError] = useState<string | null>(null);
 
   const catContainerRef = useRef<HTMLDivElement | null>(null);
   const [catIndicator, setCatIndicator] = useState<{ left: number; width: number }>({ left: 3, width: 92 });
@@ -108,20 +111,41 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
     setViewMode("studio");
   };
 
-  const handleRun = async (workflow: PipelineItem) => {
+  const handleRun = (workflow: PipelineItem) => {
     if (runningWorkflowId || workflow.enabled === false || !(workflow.steps?.length)) return;
+    setRunTarget(workflow);
+    setRunInputJson("{}");
+    setRunInputError(null);
+  };
+
+  const handleConfirmRun = async () => {
+    if (!runTarget) return;
+    let input: unknown;
+    try {
+      input = JSON.parse(runInputJson);
+      if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw new Error("输入必须是 JSON 对象");
+      }
+    } catch (error: any) {
+      setRunInputError(error?.message || "JSON 输入无效");
+      return;
+    }
+
+    const workflow = runTarget;
     setRunningWorkflowId(workflow.id);
     setRunErrors((previous) => ({ ...previous, [workflow.id]: "" }));
+    setRunInputError(null);
     try {
-      const result = await onLaunchWorkflow(workflow);
+      const result = await onLaunchWorkflow(workflow, JSON.stringify(input));
       if (result) {
         setRunResults((previous) => ({
           ...previous,
-          [workflow.id]: `${result.status} · ${result.instanceId}`,
+          [workflow.id]: result.status + " · " + result.instanceId,
         }));
       } else {
         setRunResults((previous) => ({ ...previous, [workflow.id]: "已提交，等待服务端状态" }));
       }
+      setRunTarget(null);
     } catch (cause) {
       setRunErrors((previous) => ({
         ...previous,
@@ -279,6 +303,34 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
             })}
           </Row>
         )}
+
+        <Modal
+          title={runTarget ? "运行工作流 · " + runTarget.name : "运行工作流"}
+          open={Boolean(runTarget)}
+          onCancel={() => setRunTarget(null)}
+          onOk={() => void handleConfirmRun()}
+          okText="开始运行"
+          cancelText="取消"
+          confirmLoading={runningWorkflowId !== null}
+          destroyOnClose
+        >
+          <div className="space-y-3">
+            <p className="text-xs leading-6 text-slate-500">
+              输入对象会作为本次工作流的 inputParams 传给后端。只填写本次运行需要的数据，不要放入 API Key 或其他秘密。
+            </p>
+            <Input.TextArea
+              value={runInputJson}
+              onChange={(event) => {
+                setRunInputJson(event.target.value);
+                setRunInputError(null);
+              }}
+              rows={10}
+              spellCheck={false}
+              className="font-mono text-xs"
+            />
+            {runInputError && <div className="text-xs text-rose-600">{runInputError}</div>}
+          </div>
+        </Modal>
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5">
           <div>
