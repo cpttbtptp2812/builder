@@ -286,7 +286,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
       key: "execution" as const,
       stepNum: "05",
       title: "执行节点",
-      sub: topologyNodeCount === "无效" ? "JSON 格式无效" : topologyNodeCount > 0 ? "已填写 " + topologyNodeCount + " 个节点" : "尚未配置执行节点",
+      sub: topologyNodeCount === "无效" ? "JSON 格式无效" : typeof topologyNodeCount === "number" && topologyNodeCount > 0 ? "已填写 " + topologyNodeCount + " 个节点" : "尚未配置执行节点",
       icon: <ToolOutlined />,
       color: "#0f766e",
       badgeColor: "#f0fdfa",
@@ -451,7 +451,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
               </div>
               <div className="cyber-telemetry-pill">
                 <span>执行节点:</span>
-                <strong style={{ color: "#0f172a" }}>{topologyNodeCount} 个</strong>
+                <strong style={{ color: "#0f172a" }}>{typeof topologyNodeCount === "number" ? topologyNodeCount + " 个" : topologyNodeCount}</strong>
               </div>
               <div className="cyber-telemetry-pill">
                 <span>协同通道:</span>
