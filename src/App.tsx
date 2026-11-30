@@ -156,6 +156,16 @@ export default function App() {
     }
   };
 
+  const handleFillWorkflowPrompt = (wf: PipelineItem) => {
+    const prompt = wf.promptTemplate?.trim();
+    if (!prompt) {
+      toast.error("该工作流尚未配置可用提示词");
+      return;
+    }
+    setInitialChatPrompt({ prompt, autoSend: true });
+    setCurrentView("chat");
+  };
+
   const handleLaunchWorkflow = async (wf: PipelineItem) => {
     const result = await runWorkflowApi({
       workflowId: wf.id,
@@ -454,6 +464,7 @@ export default function App() {
             <WorkflowsListPage
               workflows={workflows}
               onLaunchWorkflow={handleLaunchWorkflow}
+              onFillPrompt={handleFillWorkflowPrompt}
               onOpenCreate={handleOpenCreateWorkflow}
               onOpenEdit={handleOpenEditWorkflow}
               onDelete={handleDeleteWorkflow}
