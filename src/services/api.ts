@@ -901,27 +901,15 @@ export async function commitWorkflowApprovalApi(params: {
 export interface FailoverStatusResponse {
   circuitState: "CLOSED" | "OPEN" | "HALF_OPEN";
   consecutiveFailures: number;
-  simulateTimeout: boolean;
-  simulateRateLimit: boolean;
   primaryChannel: string;
   fallbackChannel: string;
-  timeoutThresholdMs: number;
+  fallbackStatus?: string;
   recoveryCooldownSec: number;
 }
 
 export async function fetchFailoverStatusApi(): Promise<FailoverStatusResponse> {
   const res = await apiFetch("/api/failover/status");
   if (!res.ok) throw new Error("获取 Failover 状态失败");
-  return res.json();
-}
-
-export async function toggleFailoverTimeoutApi(enabled?: boolean): Promise<FailoverStatusResponse> {
-  const res = await apiFetch("/api/failover/toggle-timeout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(enabled !== undefined ? { enabled } : {}),
-  });
-  if (!res.ok) throw new Error("切换 Failover 演练模式失败");
   return res.json();
 }
 
