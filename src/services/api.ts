@@ -97,7 +97,7 @@ export async function fetchAgentsApi(): Promise<AgentItem[]> {
     toolsCount: typeof item.toolsCount === "number" ? item.toolsCount : 0,
     selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
       (typeof item.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(item.selectedToolsJson); return Array.isArray(value) ? value : undefined; } catch { return undefined; } })() : undefined),
-    kbCount: typeof item.kbCount === "number" ? item.kbCount : 0,
+    kbCount: typeof item.kbCount === "number" ? item.kbCount : undefined,
     enableMemory: item.enableMemory !== false,
     status: item.status === "PUBLISHED" || item.status === "DRAFT" || item.status === "OFFLINE" ? item.status : "OFFLINE",
     updatedAt: item.updatedAt || item.createdAt ? new Date(item.updatedAt || item.createdAt).toLocaleDateString() : "—",
@@ -118,7 +118,7 @@ export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem
       systemPrompt: agent.systemPrompt,
       toolsCount: typeof agent.toolsCount === "number" ? agent.toolsCount : 0,
       selectedToolsJson: JSON.stringify(agent.selectedTools ?? []),
-      kbCount: typeof agent.kbCount === "number" ? agent.kbCount : 0,
+      
       enableMemory: agent.enableMemory !== false,
       status: agent.status || "PUBLISHED",
     }),
@@ -130,16 +130,16 @@ export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem
     name: saved.name,
     description: saved.description,
     avatarColor: saved.avatar || "bg-blue-600",
-    model: saved.model || "deepseek-chat",
+    model: saved.model || "未配置",
     temperature: saved.temperature ?? 0.7,
     systemPrompt: saved.systemPrompt || "",
     toolsCount: typeof saved.toolsCount === "number" ? saved.toolsCount : 0,
     selectedTools: Array.isArray(saved.selectedTools) ? saved.selectedTools :
       (typeof saved.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(saved.selectedToolsJson); return Array.isArray(value) ? value : []; } catch { return []; } })() : []),
-    kbCount: typeof saved.kbCount === "number" ? saved.kbCount : 0,
+    kbCount: typeof saved.kbCount === "number" ? saved.kbCount : undefined,
     enableMemory: saved.enableMemory !== false,
     status: saved.status || "PUBLISHED",
-    updatedAt: "刚刚",
+    updatedAt: saved.updatedAt || saved.createdAt ? new Date(saved.updatedAt || saved.createdAt).toLocaleDateString() : "—",
   };
 }
 
