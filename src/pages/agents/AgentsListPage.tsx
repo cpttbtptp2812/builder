@@ -67,7 +67,7 @@ export default function AgentsListPage({
     setFormModel("");
     setFormPrompt("");
     setFormTemp(0.7);
-    setFormSelectedTools(availableTools.map((tool) => tool.name));
+    setFormSelectedTools([]);
     setFormKbCount(0);
     setFormEnableMemory(true);
     setIsModalOpen(true);
@@ -80,7 +80,7 @@ export default function AgentsListPage({
     setFormModel(a.model);
     setFormPrompt(a.systemPrompt);
     setFormTemp(a.temperature);
-    setFormSelectedTools(a.selectedTools ?? availableTools.map((tool) => tool.name));
+    setFormSelectedTools(a.selectedTools ?? []);
     setFormEnableMemory(a.enableMemory !== false);
     setIsModalOpen(true);
   };
