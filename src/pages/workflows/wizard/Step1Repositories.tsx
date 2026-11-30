@@ -516,7 +516,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
         icon: <ExclamationCircleOutlined style={{ color: "#faad14" }} />,
         content: (
           <div>
-            代码仓库 <b>{repo.fullName || repo.name}</b> 此前已在系统中接入（已守护分支：<b>{duplicate.branch}</b>）。
+            代码仓库 <b>{repo.fullName || repo.name}</b> 此前已在系统中接入（已配置分支：<b>{duplicate.branch}</b>）。
             <br />
             同一个代码仓库在系统中只需配置一次。您可以直接切换到该仓库编辑分支或配置，无需重复新建。
           </div>
@@ -684,7 +684,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
           authType: authType,
           accessToken: values.accessToken || currentToken || form.getFieldValue("accessToken"),
           sshKey: sshKeyToSend,
-          enabled: true,
+          enabled: false,
         },
         workflowId
       );
@@ -1918,7 +1918,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                 </div>
               </div>
 
-              {/* 记录项 3: 监控分支 */}
+              {/* 记录项 3: 配置分支 */}
               <div style={{ background: "#f8fafc", padding: "8px 10px", borderRadius: 8, border: "1px solid #f1f5f9" }}>
                 <div style={{ fontSize: 11, color: "#64748b", marginBottom: 3, display: "flex", justifyContent: "space-between" }}>
                   <span>🌿 守护分支清单</span>
@@ -2302,6 +2302,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
             {filteredRepos.map((repo) => {
               const isWarning = repo.healthStatus === "warning";
               const isError = repo.status === "error" || repo.healthStatus === "error";
+              const isHealthy = repo.status === "connected" && repo.healthStatus === "healthy";
 
               const branchList = repo.branch
                 ? repo.branch.split(",").map((s) => s.trim()).filter(Boolean)
@@ -2363,9 +2364,13 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                         <Tag color="warning" icon={<WarningFilled />} style={{ margin: 0, borderRadius: 10, fontSize: 10.5 }}>
                           需关注
                         </Tag>
-                      ) : (
+                      ) : isHealthy ? (
                         <Tag color="success" icon={<CheckCircleFilled />} style={{ margin: 0, borderRadius: 10, fontSize: 10.5 }}>
                           连通正常
+                        </Tag>
+                      ) : (
+                        <Tag style={{ margin: 0, borderRadius: 10, fontSize: 10.5 }}>
+                          {repo.status === "connected" ? "元数据未完整" : "未验证"}
                         </Tag>
                       )}
                     </div>
@@ -2447,11 +2452,11 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                             #{repo.lastCommitSha}
                           </span>
                           <span style={{ color: "#94a3b8", fontSize: 10.5 }}>
-                            {repo.lastCommitAuthor} · {repo.lastCommitTime || "刚刚"}
+                            {repo.lastCommitAuthor} · {repo.lastCommitTime || "时间未获取"}
                           </span>
                         </div>
                         <div style={{ color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {repo.lastCommitMessage || "暂无提交说明"}
+                          {repo.lastCommitMessage || "提交说明未获取"}
                         </div>
                       </div>
                     ) : (
