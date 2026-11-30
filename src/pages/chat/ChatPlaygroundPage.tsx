@@ -1405,44 +1405,6 @@ export default function ChatPlaygroundPage({
                             )}
                           </div>
 
-                              {msg.approvalTicket.status === "PENDING" ? (
-                                <div className="flex flex-wrap items-center gap-3 pt-1">
-                                  <button
-                                    onClick={() => handleApproveTicket(msg.id, msg.approvalTicket!.ticketId)}
-                                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-                                  >
-                                    <span>✅ 批准并执行变更</span>
-                                  </button>
-                                  <button
-                                    onClick={() => handleRejectTicket(msg.id, msg.approvalTicket!.ticketId)}
-                                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-                                  >
-                                    <span>❌ 驳回并终止操作</span>
-                                  </button>
-                                  <span className="text-[11px] text-slate-500 ml-auto font-sans">
-                                    [操作已挂起 · 等待确认]
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-2 text-xs font-bold pt-1">
-                                  {msg.approvalTicket.status === "APPROVED" ? (
-                                    <span className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-100/90 border border-emerald-300 px-3 py-1.5 rounded-xl">
-                                      <span>✅ 审批通过并已真实执行</span>
-                                      {typeof msg.approvalTicket.affectedRows === "number" && (
-                                        <span className="font-normal font-mono text-[11px]">
-                                          (变更受影响: {msg.approvalTicket.affectedRows} 行)
-                                        </span>
-                                      )}
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1.5 text-rose-700 bg-rose-100/90 border border-rose-300 px-3 py-1.5 rounded-xl">
-                                      <span>❌ 已被合规驳回并终止执行</span>
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          )}
 
                           {/* 优雅的操作条与全链路 Trace 入口 (彻底告别笨重的大卡片，一键唤出右侧分析抽屉) */}
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1 pt-1">
