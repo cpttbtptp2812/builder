@@ -653,42 +653,39 @@ export async function clearFinOpsCacheApi(): Promise<boolean> {
 export async function fetchWorkflowsApi(): Promise<PipelineItem[]> {
   try {
     const res = await apiFetch("/api/workflow/definitions");
-    if (!res.ok) throw new Error("Failed to fetch workflows");
+    if (!res.ok) throw new Error("读取工作流失败（HTTP " + res.status + "）");
     const data = await res.json();
+    if (!Array.isArray(data)) throw new Error("工作流接口返回格式无效");
     return data.map((d: any) => {
       let parsedSteps: any[] = [];
       if (d.topologyJson) {
-        try {
-          parsedSteps = JSON.parse(d.topologyJson);
-        } catch {
-          parsedSteps = [];
-        }
+        parsedSteps = JSON.parse(d.topologyJson);
+        if (!Array.isArray(parsedSteps)) throw new Error("工作流 " + d.id + " 的 topologyJson 必须是数组");
       }
       let dslData: any = {};
       if (d.dslJson) {
-        try {
-          dslData = JSON.parse(d.dslJson);
-        } catch {
-          dslData = {};
+        dslData = JSON.parse(d.dslJson);
+        if (!dslData || typeof dslData !== "object" || Array.isArray(dslData)) {
+          throw new Error("工作流 " + d.id + " 的 dslJson 格式无效");
         }
       }
       return {
         id: d.id,
         name: d.name,
         description: d.description || "",
-        category: d.category || "业务自动化",
-        badge: d.badge || "生产流水线",
-        icon: d.icon || "ShieldCheck",
+        category: d.category || "未分类",
+        badge: d.badge || "",
+        icon: d.icon || "",
         promptTemplate: d.promptTemplate || "",
         tags: d.tags
           ? typeof d.tags === "string"
             ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean)
             : d.tags
           : [],
-        version: d.version || "v1.0.0",
-        enabled: d.enabled !== false,
+        version: d.version || "",
+        enabled: d.enabled === true,
         sortOrder: d.sortOrder || 0,
-        updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
+        updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "—",
         topologyJson: d.topologyJson || "",
         steps: parsedSteps,
         gitRepositories: dslData.gitRepositories || [],
@@ -701,7 +698,7 @@ export async function fetchWorkflowsApi(): Promise<PipelineItem[]> {
     });
   } catch (err) {
     console.warn("[ownagent] 获取业务流水线失败", err);
-    return [];
+    throw err;
   }
 }
 
@@ -743,7 +740,7 @@ export async function fetchWorkflowDefinitionApi(id: string): Promise<PipelineIt
       version: d.version || "v1.0.0",
       enabled: d.enabled !== false,
       sortOrder: d.sortOrder || 0,
-      updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
+      updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "—",
       topologyJson: d.topologyJson || "",
       steps: parsedSteps,
       gitRepositories: dslData.gitRepositories || [],
@@ -771,13 +768,13 @@ export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<Pipeli
     id: wf.id,
     name: wf.name,
     description: wf.description,
-    category: wf.category || "业务自动化",
-    badge: wf.badge || "生产流水线",
-    icon: wf.icon || "ShieldCheck",
+    category: wf.category || "",
+    badge: wf.badge || "",
+    icon: wf.icon || "",
     promptTemplate: wf.promptTemplate || "",
     tags: Array.isArray(wf.tags) ? wf.tags.join(",") : (wf.tags || ""),
-    version: wf.version || "v1.0.0",
-    enabled: wf.enabled !== false,
+    version: wf.version || "",
+    enabled: wf.enabled === true,
     sortOrder: wf.sortOrder || 0,
     topologyJson: wf.topologyJson || (wf.steps ? JSON.stringify(wf.steps) : ""),
     dslJson: JSON.stringify(dslPayload),
@@ -809,17 +806,17 @@ export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<Pipeli
     id: d.id,
     name: d.name,
     description: d.description || "",
-    category: d.category || "业务自动化",
-    badge: d.badge || "生产流水线",
-    icon: d.icon || "ShieldCheck",
+    category: d.category || "未分类",
+    badge: d.badge || "",
+    icon: d.icon || "",
     promptTemplate: d.promptTemplate || "",
     tags: d.tags
       ? typeof d.tags === "string"
         ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean)
         : d.tags
       : [],
-    version: d.version || "v1.0.0",
-    enabled: d.enabled !== false,
+    version: d.version || "",
+    enabled: d.enabled === true,
     sortOrder: d.sortOrder || 0,
     updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
     topologyJson: d.topologyJson || "",
@@ -864,13 +861,11 @@ export async function runWorkflowApi(params: {
 }
 
 export async function fetchWorkflowInstancesListApi(): Promise<WorkflowInstanceData[]> {
-  try {
-    const res = await apiFetch("/api/workflow/instances");
-    if (!res.ok) return [];
-    return await res.json();
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/workflow/instances");
+  if (!res.ok) throw new Error("读取工作流运行记录失败（HTTP " + res.status + "）");
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("工作流运行记录接口返回格式无效");
+  return data;
 }
 
 export async function fetchWorkflowInstanceApi(instanceId: string): Promise<{
