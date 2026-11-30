@@ -669,23 +669,20 @@ export async function fetchWorkflowsApi(): Promise<PipelineItem[]> {
 export async function fetchWorkflowDefinitionApi(id: string): Promise<PipelineItem | null> {
   try {
     const res = await apiFetch(`/api/workflow/definitions/${id}`);
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error("读取工作流详情失败（HTTP " + res.status + "）");
     const d = await res.json();
     let parsedSteps: any[] = [];
     if (d.topologyJson) {
-      try {
-        parsedSteps = JSON.parse(d.topologyJson);
-      } catch {
-        parsedSteps = [];
-      }
+      parsedSteps = JSON.parse(d.topologyJson);
+      if (!Array.isArray(parsedSteps)) throw new Error("工作流 topologyJson 格式无效");
     }
     let dslData: any = {};
     const dslRaw = d.dslJson ?? d.dslDefinitionJson;
     if (dslRaw) {
-      try {
-        dslData = JSON.parse(dslRaw);
-      } catch {
-        dslData = {};
+      dslData = JSON.parse(dslRaw);
+      if (!dslData || typeof dslData !== "object" || Array.isArray(dslData)) {
+        throw new Error("工作流 dslJson 格式无效");
       }
     }
     return {
@@ -716,7 +713,7 @@ export async function fetchWorkflowDefinitionApi(id: string): Promise<PipelineIt
     };
   } catch (err) {
     console.warn("[ownagent] 获取流水线详情失败", err);
-    return null;
+    throw err;
   }
 }
 
@@ -782,7 +779,7 @@ export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<Pipeli
     version: d.version || "",
     enabled: d.enabled === true,
     sortOrder: d.sortOrder || 0,
-    updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
+    updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "—",
     topologyJson: d.topologyJson || "",
     steps: parsedSteps,
     gitRepositories: dslData.gitRepositories || [],
