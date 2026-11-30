@@ -64,7 +64,8 @@ import {
 
 const { Text } = Typography;
 
-// 历史保存真实账号数据模型（纯净真实，零假数据）
+// Credentials are kept only in module memory for the current browser session.
+// They are never written to localStorage or sessionStorage.
 interface SavedGitAccount {
   id: string;
   type: "token" | "ssh" | "none";
@@ -76,43 +77,19 @@ interface SavedGitAccount {
   lastUsed: number;
 }
 
-const STORAGE_KEY = "ownagent_git_saved_accounts";
+let sessionSavedAccounts: SavedGitAccount[] = [];
 
-// 获取历史真实保存的账号（自动清理旧版本假数据）
-const getSavedAccounts = (): SavedGitAccount[] => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const list: SavedGitAccount[] = JSON.parse(raw);
-    return list.filter(
-      (a) =>
-        !a.id.includes("preset") &&
-        !a.name.includes("魔术师") &&
-        !a.name.includes("腾讯云") &&
-        !a.name.includes("17301@")
-    );
-  } catch {
-    return [];
-  }
-};
+const getSavedAccounts = (): SavedGitAccount[] => [...sessionSavedAccounts];
 
 const saveAccountToHistory = (account: SavedGitAccount) => {
-  try {
-    const existing = getSavedAccounts();
-    const filtered = existing.filter(
-      (a) => a.id !== account.id && (account.token ? a.token !== account.token : true)
-    );
-    const updated = [account, ...filtered].slice(0, 5);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch {}
+  const filtered = sessionSavedAccounts.filter(
+    (item) => item.id !== account.id && (account.token ? item.token !== account.token : true)
+  );
+  sessionSavedAccounts = [account, ...filtered].slice(0, 5);
 };
 
 const removeAccountFromHistory = (id: string) => {
-  try {
-    const existing = getSavedAccounts();
-    const updated = existing.filter((a) => a.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch {}
+  sessionSavedAccounts = sessionSavedAccounts.filter((item) => item.id !== id);
 };
 
 interface Step1RepositoriesProps {
@@ -364,7 +341,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
     }
   }, [stage, authType, currentToken, userRepoList.length]);
 
-  // 一键选用真实历史保存账号
+  // 一键选用真实本次会话账号
   const handleSelectSavedAccount = (acc: SavedGitAccount) => {
     setActiveAccountId(acc.id);
     setAuthType(acc.type);
