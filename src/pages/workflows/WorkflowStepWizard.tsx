@@ -68,7 +68,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   };
 
   // 业务流基本属性 (纯净无假数据，由用户自主从头配置)
-  const [name, setName] = useState(workflow?.name || "新建代码审查智能体");
+  const [name, setName] = useState(workflow?.name || "");
   const [description, setDescription] = useState(workflow?.description || "");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
 
@@ -134,17 +134,20 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
 
   // 保存全部配置（真实保存至数据库）
   const handleSaveAll = async () => {
+    if (!name.trim()) {
+      message.error("请填写工作流名称");
+      return;
+    }
     const updatedWorkflow: PipelineItem = {
       ...(workflow || {
         id: `wf-${Date.now()}`,
         name,
         description,
-        status: "active",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        category: "代码协同",
-        badge: "Git 智能守护",
-        tags: ["Git监控", "代码体检", "安全合规"],
+        category: "",
+        badge: "",
+        tags: [],
         enabled: true,
         promptTemplate: systemPrompt,
       }),
