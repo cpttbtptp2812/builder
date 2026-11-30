@@ -119,10 +119,9 @@ export default function AgentsListPage({
           systemPrompt: formPrompt,
           toolsCount: formSelectedTools.length,
           selectedTools: formSelectedTools,
-          kbCount: formKbCount,
           enableMemory: formEnableMemory,
           status: "PUBLISHED",
-          updatedAt: "刚刚",
+          updatedAt: "—",
         });
         toast.success(`Agent【${formName}】已创建`);
       }
