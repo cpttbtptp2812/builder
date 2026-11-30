@@ -20,21 +20,27 @@ export default function AuditLogsPage({ logs }: AuditLogsPageProps) {
   const [filter, setFilter] = useState("ALL");
 
   const filtered = logs.filter((l) => (filter === "ALL" ? true : l.status === filter));
-  const totalTokens = logs.reduce((sum, l) => (sum || 0) + (l.tokensIn || 0) + (l.tokensOut || 0), 0);
+  const realUsageLogs = logs.filter((log) =>
+    log.isRealUsage === true && typeof log.tokensIn === "number" && typeof log.tokensOut === "number"
+  );
+  const totalTokens = realUsageLogs.reduce((sum, log) => sum + log.tokensIn! + log.tokensOut!, 0);
 
-  const avgLatency =
-    logs.length > 0
-      ? (
-          logs.reduce((sum, l) => {
-            const num = parseFloat(l.duration) || 0;
-            return sum + (l.duration?.includes("s") && !l.duration?.includes("ms") ? num * 1000 : num);
-          }, 0) / logs.length
-        ).toFixed(0) + " ms"
-      : "0 ms";
+  const measuredDurations = logs
+    .map((log) => {
+      const raw = String(log.duration || "").trim();
+      const num = Number.parseFloat(raw);
+      if (!Number.isFinite(num)) return null;
+      return raw.includes("s") && !raw.includes("ms") ? num * 1000 : num;
+    })
+    .filter((value): value is number => value !== null);
+  const avgLatency = measuredDurations.length > 0
+    ? (measuredDurations.reduce((sum, value) => sum + value, 0) / measuredDurations.length).toFixed(0) + " ms"
+    : "—";
 
   const successCount = logs.filter((l) => l.status === "SUCCESS").length;
-  const availabilityRate =
-    logs.length > 0 ? ((successCount / logs.length) * 100).toFixed(1) + "%" : "100.0%";
+  const availabilityRate = logs.length > 0
+    ? ((successCount / logs.length) * 100).toFixed(1) + "%"
+    : "—";
 
   return (
     <div className="flex-1 overflow-y-auto p-8 relative scrollbar-hide">
@@ -87,7 +93,7 @@ export default function AuditLogsPage({ logs }: AuditLogsPageProps) {
           <div className="bg-white/90 backdrop-blur-md p-5 rounded-[2rem] border border-slate-200/80 shadow-xs flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-400 font-semibold">累计消耗 Token</div>
-              <div className="text-2xl font-black text-amber-600 mt-1.5 font-mono">{totalTokens}</div>
+              <div className="text-2xl font-black text-amber-600 mt-1.5 font-mono">{realUsageLogs.length > 0 ? totalTokens.toLocaleString() : "—"}</div>
             </div>
             <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
               <Coins className="w-5 h-5" />
@@ -125,7 +131,7 @@ export default function AuditLogsPage({ logs }: AuditLogsPageProps) {
                 熔断中断
               </button>
             </div>
-            <span className="text-xs text-slate-400 font-mono">安全审计数据库实时记录</span>
+            <span className="text-xs text-slate-400 font-mono">数据库审计记录</span>
           </div>
 
           <table className="w-full text-left text-xs">
