@@ -1256,11 +1256,11 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <span style={{ fontSize: 13, fontWeight: 700, color: "#6b21a8" }}>
-                            输入 GitHub 访问令牌 (Token) 完成登录：
+                            输入 {guidePlatform === "gitlab" ? "GitLab" : guidePlatform === "gitee" ? "Gitee" : "GitHub"} 访问令牌完成登录：
                           </span>
                         </div>
                         <a
-                          href="https://github.com/settings/tokens/new?description=OwnAgent-Platform&scopes=repo,read:user"
+                          href={guidePlatform === "gitlab" ? "https://gitlab.com/-/user_settings/personal_access_tokens" : guidePlatform === "gitee" ? "https://gitee.com/profile/personal_access_tokens" : "https://github.com/settings/personal-access-tokens/new"}
                           target="_blank"
                           rel="noreferrer"
                           style={{
@@ -1276,7 +1276,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                             gap: 4,
                           }}
                         >
-                          ⚡ GitHub 官方一键授权直达 (免找菜单已预勾选) ↗
+                          ⚡ {guidePlatform === "gitlab" ? "GitLab" : guidePlatform === "gitee" ? "Gitee" : "GitHub"} 令牌设置 ↗
                         </a>
                       </div>
 
@@ -1330,7 +1330,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
 
                       <div>
                         <div style={{ fontSize: 12, color: "#475569", marginBottom: 6 }}>
-                          请粘贴专用于此仓库的 SSH 私钥。服务器默认 SSH 身份已关闭；连接还要求服务端 known_hosts 中存在可信主机指纹。
+                          请粘贴专用于此仓库的 SSH 私钥。服务端会使用 AES-GCM 加密保存；连接还要求服务端 known_hosts 中存在可信主机指纹。
                         </div>
                         {editingRepo?.sshKeyConfigured && (
                           <div style={{ fontSize: 12, color: "#1d4ed8", marginBottom: 6 }}>
