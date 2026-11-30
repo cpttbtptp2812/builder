@@ -199,15 +199,8 @@ export default function ChatPlaygroundPage({
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // 系统模型配置（优先读取持久化缓存，杜绝加载瞬间闪烁沙箱）
-  const [systemModel, setSystemModel] = useState<string>(() => {
-    try {
-      const cached = localStorage.getItem("ownagent_active_model");
-      return cached || "qwen-plus";
-    } catch {
-      return "qwen-plus";
-    }
-  });
+  // Model identity and connectivity are sourced from the backend only; stale browser cache is not a health signal.
+  const [systemModel, setSystemModel] = useState<string>("未配置");
   const [systemBaseUrl, setSystemBaseUrl] = useState<string>("");
   const [modelProbe, setModelProbe] = useState<{
     connected: boolean;
@@ -216,14 +209,7 @@ export default function ChatPlaygroundPage({
     status?: string;
     message?: string;
     latencyMs?: number;
-  } | null>(() => {
-    try {
-      const cached = localStorage.getItem("ownagent_probe_cache");
-      return cached ? JSON.parse(cached) : null;
-    } catch {
-      return null;
-    }
-  });
+  } | null>(null);
 
   // 全链路执行分析与知识溯源面板 (支持左右分栏 split 与浮层抽屉 drawer 自由切换)
   const [activeTraceDrawer, setActiveTraceDrawer] = useState<{ messageId: string } | null>(null);
@@ -299,7 +285,7 @@ export default function ChatPlaygroundPage({
             setIsBackendConnected(true);
             if (cfg.LLM_MODEL) {
               setSystemModel(cfg.LLM_MODEL);
-              try { localStorage.setItem("ownagent_active_model", cfg.LLM_MODEL); } catch { }
+
             }
             if (cfg.LLM_BASE_URL) setSystemBaseUrl(cfg.LLM_BASE_URL);
           }
@@ -312,14 +298,13 @@ export default function ChatPlaygroundPage({
           if (probe) {
             setModelProbe(probe);
             try {
-              localStorage.setItem("ownagent_probe_cache", JSON.stringify(probe));
-              if (probe.model) localStorage.setItem("ownagent_active_model", probe.model);
+
             } catch { }
             if (probe.model) setSystemModel(probe.model);
           }
         })
         .catch(() => {
-          // 网络抖动时保留当前缓存，避免瞬间跳变
+          setModelProbe(null);
         });
     };
 
@@ -330,19 +315,19 @@ export default function ChatPlaygroundPage({
         setIsBackendConnected(true);
         if (d.model) {
           setSystemModel(d.model);
-          try { localStorage.setItem("ownagent_active_model", d.model); } catch { }
+
         }
         if (d.baseUrl) setSystemBaseUrl(d.baseUrl);
         const newProbe = {
           connected: !!d.connected,
-          provider: d.provider || "云端大模型",
+          provider: d.provider || "未识别",
           model: d.model,
-          latencyMs: d.latencyMs,
-          status: d.status || "CONNECTED",
-          message: d.message || "模型服务连接正常",
+          latencyMs: typeof d.latencyMs === "number" ? d.latencyMs : undefined,
+          status: d.status || (d.connected ? "CONNECTED" : "FAILED"),
+          message: d.message || "服务未提供诊断详情",
         };
         setModelProbe(newProbe);
-        try { localStorage.setItem("ownagent_probe_cache", JSON.stringify(newProbe)); } catch { }
+
       }
       refreshModelAndConfig();
     };
