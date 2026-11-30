@@ -105,6 +105,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   );
   const [topologyText, setTopologyText] = useState(() => JSON.stringify(workflow?.steps || [], null, 2));
   const [topologyError, setTopologyError] = useState<string | null>(null);
+  const [persistedWorkflow, setPersistedWorkflow] = useState<PipelineItem | null>(workflow ?? null);
 
   // 挂载时从数据库动态拉取最新定义，确保 100% 数据库一致 (优先服务端 dslJson 唯一真实数据源)
   useEffect(() => {
@@ -188,7 +189,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
     const resolvedSkills = patch?.skills ?? skills;
     const resolvedMcpServers = patch?.mcpServers ?? mcpServers;
     const updatedWorkflow: PipelineItem = {
-      ...(workflow || {
+      ...(persistedWorkflow || workflow || {
         id: "",
         name,
         description,
@@ -220,6 +221,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
 
     try {
       const persisted = await saveWorkflowApi(updatedWorkflow);
+      setPersistedWorkflow(persisted);
       if (closeAfterSave) onSave?.(persisted);
       message.success(closeAfterSave ? "配置已保存" : "配置已保存，仍可继续编辑");
     } catch (err: any) {
@@ -605,7 +607,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
         >
           {activeTab === "repo" && (
             <Step1Repositories
-              workflowId={workflow?.id}
+              workflowId={persistedWorkflow?.id || workflow?.id}
               gitRepos={gitRepos}
               setGitRepos={setGitRepos}
               onNextStep={() => handleTabChange("prompt")}
