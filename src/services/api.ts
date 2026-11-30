@@ -126,30 +126,26 @@ export interface StreamEventHandlers {
 // 1. 智能体 Agent API
 // ==========================================
 export async function fetchAgentsApi(): Promise<AgentItem[]> {
-  try {
-    const res = await apiFetch("/api/agents");
-    if (!res.ok) throw new Error("Failed to fetch agents");
-    const data = await res.json();
-    return data.map((item: any) => ({
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      avatarColor: item.avatar || "bg-blue-600",
-      model: item.model || "deepseek-chat",
-      temperature: item.temperature ?? 0.7,
-      systemPrompt: item.systemPrompt || "",
-      toolsCount: typeof item.toolsCount === "number" ? item.toolsCount : 0,
-      selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
-        (typeof item.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(item.selectedToolsJson); return Array.isArray(value) ? value : undefined; } catch { return undefined; } })() : undefined),
-      kbCount: typeof item.kbCount === "number" ? item.kbCount : 0,
-      enableMemory: item.enableMemory !== false,
-      status: item.status || "PUBLISHED",
-      updatedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "刚刚",
-    }));
-  } catch (err) {
-    console.warn("[ownagent] 后端智能体获取失败", err);
-    return [];
-  }
+  const res = await apiFetch("/api/agents");
+  if (!res.ok) throw new Error(`读取 Agent 列表失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("Agent 列表接口返回格式无效");
+  return data.map((item: any) => ({
+    id: item.id,
+    name: item.name || "",
+    description: item.description || "",
+    avatarColor: item.avatar || "bg-blue-600",
+    model: item.model || "",
+    temperature: item.temperature ?? 0.7,
+    systemPrompt: item.systemPrompt || "",
+    toolsCount: typeof item.toolsCount === "number" ? item.toolsCount : 0,
+    selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
+      (typeof item.selectedToolsJson === "string" ? JSON.parse(item.selectedToolsJson) : undefined),
+    kbCount: typeof item.kbCount === "number" ? item.kbCount : 0,
+    enableMemory: item.enableMemory !== false,
+    status: item.status || "UNKNOWN",
+    updatedAt: item.updatedAt || item.createdAt || undefined,
+  }));
 }
 
 export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem> {
@@ -178,7 +174,7 @@ export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem
     name: saved.name,
     description: saved.description,
     avatarColor: saved.avatar || "bg-blue-600",
-    model: saved.model || "deepseek-chat",
+    model: saved.model || "",
     temperature: saved.temperature ?? 0.7,
     systemPrompt: saved.systemPrompt || "",
     toolsCount: typeof saved.toolsCount === "number" ? saved.toolsCount : 0,
@@ -186,8 +182,8 @@ export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem
       (typeof saved.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(saved.selectedToolsJson); return Array.isArray(value) ? value : []; } catch { return []; } })() : []),
     kbCount: typeof saved.kbCount === "number" ? saved.kbCount : 0,
     enableMemory: saved.enableMemory !== false,
-    status: saved.status || "PUBLISHED",
-    updatedAt: "刚刚",
+    status: saved.status || "UNKNOWN",
+    updatedAt: saved.updatedAt || saved.createdAt || undefined,
   };
 }
 
@@ -225,7 +221,7 @@ export async function fetchSessionsApi(): Promise<SessionItem[]> {
   return data.map((s: any) => ({
     id: s.id,
     title: s.title,
-    time: s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "刚刚",
+    time: s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "—",
   }));
 }
 
@@ -237,7 +233,7 @@ export async function createSessionApi(title: string): Promise<SessionItem> {
   });
   if (!res.ok) throw new Error("Failed to create session");
   const data = await res.json();
-  return { id: data.id, title: data.title, time: "刚刚" };
+  return { id: data.id, title: data.title, time: data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString() : "—" };
 }
 
 export async function deleteSessionApi(id: string): Promise<void> {
@@ -420,7 +416,7 @@ export async function fetchToolsApi(): Promise<ToolItem[]> {
     desc: t.description || "",
     category: (t.category || "BUSINESS") as any,
     isEnabled: t.enabled !== false,
-    paramsSchema: t.parametersSchema || '{\n  "query": "param"\n}',
+    paramsSchema: t.parametersSchema || "{}",
   }));
 }
 
@@ -511,13 +507,11 @@ export interface RagRecallItem {
 }
 
 export async function fetchKnowledgeChunksApi(): Promise<KnowledgeChunkItem[]> {
-  try {
-    const res = await apiFetch("/api/knowledge/all");
-    if (!res.ok) throw new Error("Failed to fetch knowledge");
-    return await res.json();
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/knowledge/all");
+  if (!res.ok) throw new Error(`读取知识库失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("知识库接口返回格式无效");
+  return data;
 }
 
 export async function uploadKnowledgeChunkApi(
@@ -567,32 +561,18 @@ export async function searchKnowledgeApi(query: string): Promise<RagRecallItem[]
 // 6. 全链路审计日志 API
 // ==========================================
 export async function fetchAuditLogsApi(): Promise<AuditLogItem[]> {
-  try {
-    const res = await apiFetch("/api/audit/logs");
-    if (!res.ok) throw new Error("Failed to fetch logs");
-    const data = await res.json();
-    return data.map((l: any) => ({
-      id: l.id,
-      time: l.time,
-      agentName: l.agentName,
-      eventType: l.eventType,
-      toolName: l.toolName,
-      parameters: l.parameters,
-      model: l.model,
-      duration: l.duration,
-      tokensIn: l.tokensIn || 0,
-      tokensOut: l.tokensOut || 0,
-      isRealUsage: l.isRealUsage === true,
-      status: l.status,
-    }));
-  } catch {
-    return [];
-  }
+  const res = await apiFetch("/api/audit/logs");
+  if (!res.ok) throw new Error(`读取审计日志失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("审计日志接口返回格式无效");
+  return data.map((l: any) => ({
+    id: l.id, time: l.time, agentName: l.agentName, eventType: l.eventType,
+    toolName: l.toolName, parameters: l.parameters, model: l.model || "",
+    duration: l.duration, tokensIn: l.tokensIn ?? 0, tokensOut: l.tokensOut ?? 0,
+    isRealUsage: l.isRealUsage === true, status: l.status,
+  }));
 }
 
-// ==========================================
-// 7. Agent Evaluation Judge
-// ==========================================
 export async function judgeAgentRun(payload: {
   task: string;
   answer: string;
@@ -704,113 +684,39 @@ export async function clearFinOpsCacheApi(): Promise<boolean> {
 // ==========================================
 // 8. 企业业务流水线与工作流编排 API (100% 数据库持久化)
 // ==========================================
-export async function fetchWorkflowsApi(): Promise<PipelineItem[]> {
-  try {
-    const res = await apiFetch("/api/workflow/definitions");
-    if (!res.ok) throw new Error("Failed to fetch workflows");
-    const data = await res.json();
-    return data.map((d: any) => {
-      let parsedSteps: any[] = [];
-      if (d.topologyJson) {
-        try {
-          parsedSteps = JSON.parse(d.topologyJson);
-        } catch {
-          parsedSteps = [];
-        }
-      }
-      let dslData: any = {};
-      if (d.dslJson) {
-        try {
-          dslData = JSON.parse(d.dslJson);
-        } catch {
-          dslData = {};
-        }
-      }
-      return {
-        id: d.id,
-        name: d.name,
-        description: d.description || "",
-        category: d.category || "业务自动化",
-        badge: d.badge || "生产流水线",
-        icon: d.icon || "ShieldCheck",
-        promptTemplate: d.promptTemplate || "",
-        tags: d.tags
-          ? typeof d.tags === "string"
-            ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean)
-            : d.tags
-          : [],
-        version: d.version || "v1.0.0",
-        enabled: d.enabled !== false,
-        sortOrder: d.sortOrder || 0,
-        updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
-        topologyJson: d.topologyJson || "",
-        steps: parsedSteps,
-        gitRepositories: dslData.gitRepositories || [],
-        mcpServers: dslData.mcpServers || [],
-        skills: dslData.skills || [],
-        promptConfig: dslData.promptConfig,
-        modelConfig: dslData.modelConfig,
-        showcaseMeta: dslData.showcaseMeta,
-      };
-    });
-  } catch (err) {
-    console.warn("[ownagent] 获取业务流水线失败", err);
-    return [];
+function mapWorkflowDefinition(d: any): PipelineItem {
+  const parsedSteps = d.topologyJson ? JSON.parse(d.topologyJson) : [];
+  const dslData = d.dslJson ? JSON.parse(d.dslJson) : {};
+  if (!Array.isArray(parsedSteps) || !dslData || typeof dslData !== "object" || Array.isArray(dslData)) {
+    throw new Error(`工作流 ${d.id || "unknown"} 的持久化配置格式无效`);
   }
+  return {
+    id: d.id, name: d.name || "", description: d.description || "",
+    category: d.category || "", badge: d.badge || "", icon: d.icon || undefined,
+    promptTemplate: d.promptTemplate || "",
+    tags: d.tags ? (typeof d.tags === "string" ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean) : d.tags) : [],
+    version: d.version || "", enabled: d.enabled !== false, sortOrder: d.sortOrder ?? 0,
+    updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : undefined,
+    topologyJson: d.topologyJson || "", steps: parsedSteps,
+    gitRepositories: dslData.gitRepositories || [], mcpServers: dslData.mcpServers || [],
+    skills: dslData.skills || [], promptConfig: dslData.promptConfig,
+    modelConfig: dslData.modelConfig, showcaseMeta: dslData.showcaseMeta,
+  };
+}
+
+export async function fetchWorkflowsApi(): Promise<PipelineItem[]> {
+  const res = await apiFetch("/api/workflow/definitions");
+  if (!res.ok) throw new Error(`读取工作流失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("工作流接口返回格式无效");
+  return data.map(mapWorkflowDefinition);
 }
 
 export async function fetchWorkflowDefinitionApi(id: string): Promise<PipelineItem | null> {
-  try {
-    const res = await apiFetch(`/api/workflow/definitions/${id}`);
-    if (!res.ok) return null;
-    const d = await res.json();
-    let parsedSteps: any[] = [];
-    if (d.topologyJson) {
-      try {
-        parsedSteps = JSON.parse(d.topologyJson);
-      } catch {
-        parsedSteps = [];
-      }
-    }
-    let dslData: any = {};
-    const dslRaw = d.dslJson ?? d.dslDefinitionJson;
-    if (dslRaw) {
-      try {
-        dslData = JSON.parse(dslRaw);
-      } catch {
-        dslData = {};
-      }
-    }
-    return {
-      id: d.id,
-      name: d.name,
-      description: d.description || "",
-      category: d.category || "业务自动化",
-      badge: d.badge || "生产流水线",
-      icon: d.icon || "ShieldCheck",
-      promptTemplate: d.promptTemplate || "",
-      tags: d.tags
-        ? typeof d.tags === "string"
-          ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean)
-          : d.tags
-        : [],
-      version: d.version || "v1.0.0",
-      enabled: d.enabled !== false,
-      sortOrder: d.sortOrder || 0,
-      updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
-      topologyJson: d.topologyJson || "",
-      steps: parsedSteps,
-      gitRepositories: dslData.gitRepositories || [],
-      mcpServers: dslData.mcpServers || [],
-      skills: dslData.skills || [],
-      promptConfig: dslData.promptConfig,
-      modelConfig: dslData.modelConfig,
-      showcaseMeta: dslData.showcaseMeta,
-    };
-  } catch (err) {
-    console.warn("[ownagent] 获取流水线详情失败", err);
-    return null;
-  }
+  const res = await apiFetch(`/api/workflow/definitions/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`读取工作流详情失败（HTTP ${res.status}）`);
+  return mapWorkflowDefinition(await res.json());
 }
 
 export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<PipelineItem> {
@@ -825,12 +731,12 @@ export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<Pipeli
     id: wf.id,
     name: wf.name,
     description: wf.description,
-    category: wf.category || "业务自动化",
-    badge: wf.badge || "生产流水线",
-    icon: wf.icon || "ShieldCheck",
+    category: wf.category || "",
+    badge: wf.badge || "",
+    icon: wf.icon,
     promptTemplate: wf.promptTemplate || "",
     tags: Array.isArray(wf.tags) ? wf.tags.join(",") : (wf.tags || ""),
-    version: wf.version || "v1.0.0",
+    version: wf.version || "",
     enabled: wf.enabled !== false,
     sortOrder: wf.sortOrder || 0,
     topologyJson: wf.topologyJson || (wf.steps ? JSON.stringify(wf.steps) : ""),
@@ -863,19 +769,19 @@ export async function saveWorkflowApi(wf: Partial<PipelineItem>): Promise<Pipeli
     id: d.id,
     name: d.name,
     description: d.description || "",
-    category: d.category || "业务自动化",
-    badge: d.badge || "生产流水线",
-    icon: d.icon || "ShieldCheck",
+    category: d.category || "",
+    badge: d.badge || "",
+    icon: d.icon || undefined,
     promptTemplate: d.promptTemplate || "",
     tags: d.tags
       ? typeof d.tags === "string"
         ? d.tags.split(",").map((s: string) => s.trim()).filter(Boolean)
         : d.tags
       : [],
-    version: d.version || "v1.0.0",
+    version: d.version || "",
     enabled: d.enabled !== false,
     sortOrder: d.sortOrder || 0,
-    updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : "刚刚",
+    updatedAt: d.updatedAt ? new Date(d.updatedAt).toLocaleDateString() : undefined,
     topologyJson: d.topologyJson || "",
     steps: parsedSteps,
     gitRepositories: dslData.gitRepositories || [],
@@ -955,42 +861,22 @@ export async function commitWorkflowApprovalApi(params: {
   return res.json();
 }
 
-// ══════════════ 多模型故障转移 (Failover) 断路器与演练 API ══════════════
-
+// ══════════════ 真实模型网关断路器状态 API ══════════════
 export interface FailoverStatusResponse {
   circuitState: "CLOSED" | "OPEN" | "HALF_OPEN";
   consecutiveFailures: number;
-  simulateTimeout: boolean;
-  simulateRateLimit: boolean;
-  primaryChannel: string;
-  fallbackChannel: string;
-  timeoutThresholdMs: number;
-  recoveryCooldownSec: number;
+  primaryChannel?: string;
+  fallbackChannel?: string;
+  recoveryCooldownSec?: number;
 }
 
 export async function fetchFailoverStatusApi(): Promise<FailoverStatusResponse> {
   const res = await apiFetch("/api/failover/status");
-  if (!res.ok) throw new Error("获取 Failover 状态失败");
+  if (!res.ok) throw new Error(`读取模型网关状态失败（HTTP ${res.status}）`);
   return res.json();
 }
 
-export async function toggleFailoverTimeoutApi(enabled?: boolean): Promise<FailoverStatusResponse> {
-  const res = await apiFetch("/api/failover/toggle-timeout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(enabled !== undefined ? { enabled } : {}),
-  });
-  if (!res.ok) throw new Error("切换 Failover 演练模式失败");
-  return res.json();
-}
-
-export async function resetFailoverApi(): Promise<FailoverStatusResponse> {
-  const res = await apiFetch("/api/failover/reset", { method: "POST" });
-  if (!res.ok) throw new Error("重置断路器失败");
-  return res.json();
-}
-
-export interface GitCommitItem {
+export interface GitCommitItemexport interface GitCommitItem {
   sha: string;
   author: string;
   message: string;
@@ -1081,19 +967,21 @@ function mapGitRepositoryFromApi(d: any): GitRepositoryConfig {
     repoUrl: d.repoUrl,
     branch: d.branch || "main",
     authType: (d.authType || "none").toLowerCase() as "token" | "ssh" | "none",
-    accessToken: d.accessToken,
-    sshKey: d.sshKey,
+    accessToken: undefined,
+    sshKey: undefined,
+    accessTokenConfigured: d.accessTokenConfigured === true,
+    sshKeyConfigured: d.sshKeyConfigured === true,
     localPath: d.localPath,
     pollingIntervalMinutes: d.pollingIntervalMinutes ?? 5,
     autoAnalyzeCommit: d.autoAnalyzeCommit !== false,
     enabled: d.enabled !== false,
-    status: (d.status || "connected").toLowerCase() as "connected" | "disconnected" | "connecting" | "error",
+    status: (d.status || "disconnected").toLowerCase() as "connected" | "disconnected" | "connecting" | "error",
     lastCommitSha: d.lastCommitSha,
     lastCommitMessage: d.lastCommitMessage,
     lastCommitAuthor: d.lastCommitAuthor,
     lastCommitTime: d.lastCommitTime,
     filesCount: d.filesCount ?? 0,
-    healthStatus: (d.healthStatus || "healthy").toLowerCase() as "healthy" | "warning" | "error",
+    healthStatus: d.healthStatus ? d.healthStatus.toLowerCase() as "healthy" | "warning" | "error" : undefined,
     healthMessage: d.healthMessage,
     errorMsg: d.errorMsg,
     createdAt: d.createdAt,
@@ -1102,18 +990,14 @@ function mapGitRepositoryFromApi(d: any): GitRepositoryConfig {
 }
 
 export async function fetchGitRepositoriesApi(workflowId?: string): Promise<GitRepositoryConfig[]> {
-  try {
-    const url = workflowId
-      ? `/api/git/repositories?workflowId=${encodeURIComponent(workflowId)}`
-      : "/api/git/repositories";
-    const res = await apiFetch(url);
-    if (!res.ok) throw new Error("获取 Git 仓库列表失败");
-    const data = await res.json();
-    return data.map(mapGitRepositoryFromApi);
-  } catch (err) {
-    console.warn("[ownagent] 获取 Git 仓库失败", err);
-    return [];
-  }
+  const url = workflowId
+    ? `/api/git/repositories?workflowId=${encodeURIComponent(workflowId)}`
+    : "/api/git/repositories";
+  const res = await apiFetch(url);
+  if (!res.ok) throw new Error(`读取 Git 仓库列表失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("Git 仓库接口返回格式无效");
+  return data.map(mapGitRepositoryFromApi);
 }
 
 export async function saveGitRepositoryApi(
@@ -1128,8 +1012,8 @@ export async function saveGitRepositoryApi(
     repoUrl: repo.repoUrl,
     branch: repo.branch || "main",
     authType: (repo.authType || "none").toUpperCase(),
-    accessToken: repo.accessToken,
-    sshKey: repo.sshKey,
+    accessToken: repo.accessToken?.trim() || undefined,
+    sshKey: repo.sshKey?.trim() || undefined,
     localPath: repo.localPath,
     pollingIntervalMinutes: repo.pollingIntervalMinutes ?? 5,
     autoAnalyzeCommit: repo.autoAnalyzeCommit !== false,
@@ -1206,7 +1090,7 @@ export async function testGitConnectionApi(payload: {
     commitMessage: d.commitMessage,
     commitTime: d.commitTime,
     filesCount: d.filesCount,
-    healthStatus: d.healthStatus ? (d.healthStatus.toLowerCase() as any) : "healthy",
+    healthStatus: d.healthStatus ? (d.healthStatus.toLowerCase() as any) : "warning",
     healthMessage: d.healthMessage,
     error: d.error,
   };
@@ -1275,18 +1159,15 @@ export async function fetchUserRepositoriesApi(payload: {
   accessToken: string;
   gitHost?: string;
 }): Promise<RemoteUserRepoItem[]> {
-  try {
-    const res = await apiFetch("/api/git/user-repos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return [];
-    return await res.json();
-  } catch (err) {
-    console.warn("拉取用户仓库列表失败", err);
-    return [];
-  }
+  const res = await apiFetch("/api/git/user-repos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`读取远程仓库列表失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("远程仓库接口返回格式无效");
+  return data;
 }
 
 export interface GitUserProfile {

@@ -113,8 +113,10 @@ export interface GitRepositoryConfig {
   repoUrl: string;                  // Git 仓库远程地址
   branch: string;                   // 监控目标分支，如 main, dev, release/v2.1
   authType: "token" | "ssh" | "none"; // 认证方式
-  accessToken?: string;             // GitHub / GitLab Access Token
-  sshKey?: string;                  // SSH 私钥
+  accessToken?: string;             // 仅本次表单输入，不由服务端回传
+  sshKey?: string;                  // 仅本次表单输入，不由服务端回传
+  accessTokenConfigured?: boolean;
+  sshKeyConfigured?: boolean;
   localPath?: string;               // 本地代码仓库物理路径
   pollingIntervalMinutes: number;   // 检查频率（分钟）
   autoAnalyzeCommit: boolean;       // 每次新提交自动代码体检
@@ -171,8 +173,8 @@ export interface AgentItem {
   selectedTools?: string[];
   kbCount: number;
   enableMemory: boolean;
-  status: "PUBLISHED" | "DRAFT" | "OFFLINE";
-  updatedAt: string;
+  status: "PUBLISHED" | "DRAFT" | "OFFLINE" | "UNKNOWN";
+  updatedAt?: string;
 }
 
 export interface KnowledgeDocument {
