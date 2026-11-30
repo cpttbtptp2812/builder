@@ -474,10 +474,10 @@ export default function ChatPlaygroundPage({
 
     // 2. The selected Agent's model is authoritative for this run.
     // Fall back to the global provider model only when the Agent has no model.
-    const effectiveModel =
-      currentAgent?.model?.trim() ||
-      systemModel ||
-      "qwen-plus";
+    const agentModel = currentAgent?.model?.trim();
+    const effectiveModel = agentModel && agentModel !== "未配置"
+      ? agentModel
+      : systemModel !== "未配置" ? systemModel : undefined;
 
     const userMsgId = `u-${Date.now()}`;
     const asstMsgId = `a-${Date.now()}`;
