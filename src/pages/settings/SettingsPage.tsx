@@ -657,7 +657,7 @@ export default function SettingsPage() {
                   {failoverInfo?.fallbackChannel || "未探测备用端点"}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">
-                  故障接管延迟: &lt; 20ms · 业务零中断
+                  可用性: {failoverInfo?.fallbackStatus || "未探测"}
                 </div>
               </div>
             </div>
