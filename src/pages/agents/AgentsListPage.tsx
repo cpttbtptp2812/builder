@@ -44,12 +44,11 @@ export default function AgentsListPage({
   // 表单状态
   const [formName, setFormName] = useState("");
   const [formDesc, setFormDesc] = useState("");
-  const [formModel, setFormModel] = useState("deepseek-chat");
+  const [formModel, setFormModel] = useState("");
   const [formPrompt, setFormPrompt] = useState("");
   const [formTemp, setFormTemp] = useState(0.7);
   const [availableTools, setAvailableTools] = useState<AgentToolOption[]>([]);
   const [formSelectedTools, setFormSelectedTools] = useState<string[]>([]);
-  const [formKbCount, setFormKbCount] = useState<number>(0);
   const [formEnableMemory, setFormEnableMemory] = useState<boolean>(true);
 
   useEffect(() => {
@@ -65,8 +64,8 @@ export default function AgentsListPage({
     setEditingAgent(null);
     setFormName("");
     setFormDesc("");
-    setFormModel("deepseek-chat");
-    setFormPrompt("你是一个专业高效的业务智能助手，请依据事实严谨回答。");
+    setFormModel("");
+    setFormPrompt("");
     setFormTemp(0.7);
     setFormSelectedTools(availableTools.map((tool) => tool.name));
     setFormKbCount(0);
@@ -82,7 +81,6 @@ export default function AgentsListPage({
     setFormPrompt(a.systemPrompt);
     setFormTemp(a.temperature);
     setFormSelectedTools(a.selectedTools ?? availableTools.map((tool) => tool.name));
-    setFormKbCount(a.kbCount ?? 0);
     setFormEnableMemory(a.enableMemory !== false);
     setIsModalOpen(true);
   };
@@ -106,9 +104,8 @@ export default function AgentsListPage({
           temperature: formTemp,
           toolsCount: formSelectedTools.length,
           selectedTools: formSelectedTools,
-          kbCount: formKbCount,
           enableMemory: formEnableMemory,
-          updatedAt: "刚刚",
+          updatedAt: "—",
         });
         toast.success(`Agent【${formName}】配置已保存`);
       } else {
@@ -156,7 +153,7 @@ export default function AgentsListPage({
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">智能体中心</h1>
             <p className="text-xs text-slate-500 mt-1">
-              构建、配置并发布具备私有知识库检索与业务工具调用能力的专业生产级智能体
+              创建 Agent，配置模型、系统提示词和可用工具
             </p>
           </div>
           <button
@@ -233,7 +230,7 @@ export default function AgentsListPage({
                 {/* 技能属性徽标 */}
                 <div className="flex items-center gap-2 mt-4 text-[11px] text-slate-500">
                   <span className="flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200/60 font-medium">
-                    <Database className="w-3 h-3 text-emerald-600" /> {agent.kbCount} 知识库
+                    <Database className="w-3 h-3 text-emerald-600" /> {typeof agent.kbCount === "number" ? `${agent.kbCount} 知识库` : "知识库未关联"}
                   </span>
                   <span className="flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200/60 font-medium">
                     <Wrench className="w-3 h-3 text-indigo-600" /> {agent.toolsCount} 插件
@@ -329,6 +326,7 @@ export default function AgentsListPage({
                       onChange={(e) => setFormModel(e.target.value)}
                       className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mt-1 outline-none font-mono"
                     >
+                      <option value="">跟随全局模型配置</option>
                       <option value="deepseek-chat">DeepSeek-V3</option>
                       <option value="deepseek-reasoner">DeepSeek-R1</option>
                       <option value="gpt-4o">OpenAI GPT-4o</option>
@@ -385,29 +383,17 @@ export default function AgentsListPage({
                     ))}
                     {availableTools.length === 0 && <p className="col-span-2 text-xs text-slate-400">正在加载工具目录，或后端尚未提供可绑定工具。</p>}
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs text-slate-700 font-semibold">绑定知识库数</label>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <label className="text-xs text-slate-700 font-semibold mb-1">长程记忆</label>
+                    <label className="flex items-center gap-1.5 cursor-pointer mt-1">
                       <input
-                        type="number"
-                        min="0"
-                        value={formKbCount}
-                        onChange={(e) => setFormKbCount(parseInt(e.target.value) || 0)}
-                        className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mt-1 outline-none font-mono"
+                        type="checkbox"
+                        checked={formEnableMemory}
+                        onChange={(e) => setFormEnableMemory(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
                       />
-                    </div>
-                    <div className="flex flex-col justify-center">
-                      <label className="text-xs text-slate-700 font-semibold mb-1">长程记忆</label>
-                      <label className="flex items-center gap-1.5 cursor-pointer mt-1">
-                        <input
-                          type="checkbox"
-                          checked={formEnableMemory}
-                          onChange={(e) => setFormEnableMemory(e.target.checked)}
-                          className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-                        />
-                        <span className="text-xs text-slate-600 font-medium">启用记忆检索</span>
-                      </label>
-                    </div>
+                      <span className="text-xs text-slate-600 font-medium">启用记忆检索</span>
+                    </label>
                   </div>
                 </div>
               </div>
