@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import {
   fetchFailoverStatusApi,
-  toggleFailoverTimeoutApi,
   resetFailoverApi,
   FailoverStatusResponse,
   apiFetch,
@@ -135,25 +134,11 @@ export default function SettingsPage() {
 
   // Failover 网关与演练状态
   const [failoverInfo, setFailoverInfo] = useState<FailoverStatusResponse | null>(null);
-  const [isTogglingTimeout, setIsTogglingTimeout] = useState(false);
 
   const loadFailoverStatus = () => {
     fetchFailoverStatusApi()
       .then(setFailoverInfo)
       .catch(() => {});
-  };
-
-  const handleToggleFailoverTimeout = async () => {
-    setIsTogglingTimeout(true);
-    try {
-      const res = await toggleFailoverTimeoutApi();
-      setFailoverInfo(res);
-      toast.success(res.isTimeoutSimulated ? "已开启上游超时熔断注入" : "已恢复正常网络状态", "容灾切换");
-    } catch (e: any) {
-      toast.error(e.message || "切换失败", "容灾设置异常");
-    } finally {
-      setIsTogglingTimeout(false);
-    }
   };
 
   const handleResetFailover = async () => {
@@ -627,7 +612,7 @@ export default function SettingsPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
                 <h3 className="text-sm font-black tracking-wide">
-                  多模型高可用容灾与断路器网关 (Failover Gateway)
+                  模型网关断路器状态 (Gateway Circuit)
                 </h3>
               </div>
               <div className="flex items-center gap-2">
@@ -650,7 +635,7 @@ export default function SettingsPage() {
                         : "bg-amber-400"
                     }`}
                   />
-                  {failoverInfo?.circuitState || "CLOSED"}
+                  {failoverInfo?.circuitState || "UNKNOWN"}
                 </span>
               </div>
             </div>
@@ -659,17 +644,17 @@ export default function SettingsPage() {
               <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/70 space-y-1">
                 <span className="text-[10px] text-slate-400 font-bold">主通道 (Primary)</span>
                 <div className="font-semibold text-slate-200">
-                  {failoverInfo?.primaryChannel || "阿里云通义千问 (Qwen-Plus)"}
+                  {failoverInfo?.primaryChannel || "未获取配置"}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">
-                  超时阈值: {failoverInfo?.timeoutThresholdMs || 3000}ms · 自动熔断
+                  熔断恢复冷却: {failoverInfo?.recoveryCooldownSec ?? "—"}s
                 </div>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/70 space-y-1">
                 <span className="text-[10px] text-slate-400 font-bold">备用通道 (Fallback)</span>
                 <div className="font-semibold text-emerald-300">
-                  {failoverInfo?.fallbackChannel || "本地私有化引擎 (Ollama / 备用模型)"}
+                  {failoverInfo?.fallbackChannel || "未探测备用端点"}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">
                   故障接管延迟: &lt; 20ms · 业务零中断
@@ -682,10 +667,10 @@ export default function SettingsPage() {
               <div className="space-y-0.5">
                 <div className="font-bold text-emerald-300 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>双通道高可用自动容灾保护</span>
+                  <span>备用端点尝试策略</span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  系统采用主备双通道热备方案，实时保障问答可用性。当主模型端点网络波动时，自动平滑切换至备用通道。
+                  主模型请求失败后会尝试连接后端主机上的 Ollama（localhost:11434）。如果后端主机未部署该服务，系统会返回诊断提示；不承诺零中断。
                 </p>
               </div>
 
@@ -695,7 +680,7 @@ export default function SettingsPage() {
                   onClick={handleResetFailover}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white text-xs font-bold transition cursor-pointer"
                 >
-                  ✓ 检查并保持就绪
+                  重置断路器状态
                 </button>
               </div>
             </div>
