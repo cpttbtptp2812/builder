@@ -147,6 +147,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
   // 2. 仓库获取模式：Token 直读名下仓库 vs 手动输入 URL
   const [repoInputMode, setRepoInputMode] = useState<"select" | "manual">("select");
   const [userRepoList, setUserRepoList] = useState<RemoteUserRepoItem[]>([]);
+  const [repoFetchError, setRepoFetchError] = useState<string | null>(null);
   const [fetchingUserRepos, setFetchingUserRepos] = useState(false);
 
   // 3. 远端分支池与当前选中
@@ -308,6 +309,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
     const token = tokenToUse || currentToken || form.getFieldValue("accessToken");
     if (!token || !token.trim()) return [];
     setFetchingUserRepos(true);
+    setRepoFetchError(null);
     try {
       const repos = await fetchUserRepositoriesApi({
         accessToken: token.trim(),
@@ -321,6 +323,8 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
         setUserRepoList([]);
       }
     } catch (err) {
+      const errorText = err instanceof Error ? err.message : "Git 服务暂时不可用";
+      setRepoFetchError(errorText);
       console.error("加载名下代码仓库失败", err);
     } finally {
       setFetchingUserRepos(false);
@@ -1080,7 +1084,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                             </Tag>
                           </div>
                           <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
-                            GitHub 访问令牌有效 · 名下已同步 {userRepoList.length} 个代码仓库
+                            访问令牌有效 · 已读取 {userRepoList.length} 个代码仓库
                           </div>
                         </div>
                       </div>
