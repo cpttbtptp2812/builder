@@ -657,7 +657,7 @@ export default function SettingsPage() {
                   {failoverInfo?.fallbackChannel || "未探测备用端点"}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">
-                  可用性: {failoverInfo?.fallbackStatus || "未探测"}
+                  可用性: {failoverInfo?.fallbackStatus === "NOT_PROBED" ? "未探测" : failoverInfo?.fallbackStatus === "NOT_CONFIGURED" ? "未配置" : "未知"}
                 </div>
               </div>
             </div>
@@ -670,7 +670,7 @@ export default function SettingsPage() {
                   <span>备用端点尝试策略</span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  主模型请求失败后会尝试连接后端主机上的 Ollama（localhost:11434）。如果后端主机未部署该服务，系统会返回诊断提示；不承诺零中断。
+                  只有服务端配置了 OWNAGENT_FALLBACK_MODEL，且后端主机已安装对应 Ollama 模型时，主模型失败后才会尝试备用端点；否则返回诊断提示。
                 </p>
               </div>
 
