@@ -69,7 +69,7 @@ export default function AgentsListPage({
     setFormTemp(0.7);
     setFormSelectedTools([]);
     setFormKbCount(0);
-    setFormEnableMemory(true);
+    setFormEnableMemory(false);
     setIsModalOpen(true);
   };
 
