@@ -170,35 +170,36 @@ export const SystemSettingsPage: React.FC<SystemSettingsPageProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">业务调度引擎</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      高并发调度引擎活跃
-                    </span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">应用服务</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${health.ok ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                        {health.info?.status || (health.ok ? "UP" : "UNKNOWN")}
+                      </span>
+                    </div>
+                    <div className="text-xs font-mono text-slate-500 space-y-1">
+                      <div>服务名称: {health.info?.service || "未上报"}</div>
+                      <div>运行时: {health.info?.runtime || "未上报"}</div>
+                      <div>检查时间: {health.info?.timestamp || "未上报"}</div>
+                    </div>
                   </div>
-                  <div className="text-xs font-mono text-slate-500 space-y-1">
-                    <div>运行时内核: 企业级高并发运行时</div>
-                    <div>数据通信协议: 安全流式传输 (SSE)</div>
-                    <div>健康状态: {health.ok ? "ONLINE (200 OK)" : "STANDBY"}</div>
-                  </div>
-                </div>
 
-                <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">MySQL 8.0 核心数据库</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                      HikariCP 连接就绪
-                    </span>
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 space-y-1">
-                    <div>目标库名: agent_db</div>
-                    <div>连接池状态: 10 connections / 1 active</div>
-                    <div>持久化实体: workflow_def / instances / audit</div>
+                  <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">数据库连接</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${health.info?.databaseConnected ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}`}>
+                        {health.info?.databaseConnected ? "已连接" : "不可用"}
+                      </span>
+                    </div>
+                    <div className="text-xs font-mono text-slate-500 space-y-1">
+                      <div>数据库: {health.info?.db || "未上报"}</div>
+                      <div>工作流运行数: {health.info?.workflowRuns ?? "未上报"}</div>
+                      <div>知识切片数: {health.info?.ragChunks ?? "未上报"}</div>
+                      <div>工具登记数: {health.info?.mcpToolsCount ?? "未上报"}</div>
+                    </div>
                   </div>
                 </div>
-              </div>
             </div>
           )}
           </div>
