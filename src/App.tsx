@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import AdminAccessGate from "./components/AdminAccessGate";
 import ChatPlaygroundPage from "./pages/chat/ChatPlaygroundPage";
 import WorkflowsListPage from "./pages/workflows/WorkflowsListPage";
 import WorkflowDesignerPage from "./pages/workflows/WorkflowDesignerPage";
@@ -52,6 +53,7 @@ export type ViewMode =
 
 export default function App() {
   const toast = useToast();
+  const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [currentView, setCurrentView] = useState<ViewMode>("chat");
   const [navDirection, setNavDirection] = useState<"forward" | "backward">("forward");
 
@@ -81,37 +83,29 @@ export default function App() {
   >(undefined);
   const [evaluationMessage, setEvaluationMessage] = useState<any>(null);
 
-  // 初始化探测后端健康度并加载业务数据
+  // Health is a public, read-only probe. Business data is loaded only after admin authentication.
   useEffect(() => {
     checkBackendHealth().then((h) => setHealth(h));
+  }, []);
 
-    fetchAgentsApi().then((list) => {
-      if (list && list.length > 0) {
+  useEffect(() => {
+    if (!adminAuthenticated) return;
+
+    fetchAgentsApi()
+      .then((list) => {
         setAgents(list);
-        setCurrentAgent(list[0]);
-      } else {
-        setAgents([]);
-        setCurrentAgent(null);
-      }
-    });
+        setCurrentAgent(list[0] ?? null);
+      })
+      .catch((err) => toast.error(err instanceof Error ? err.message : "读取 Agent 列表失败"));
 
-    fetchAuditLogsApi().then((logList) => {
-      if (logList && logList.length > 0) setLogs(logList);
-    });
+    fetchAuditLogsApi()
+      .then(setLogs)
+      .catch((err) => toast.error(err instanceof Error ? err.message : "读取审计日志失败"));
 
     fetchWorkflowsApi()
-      .then((wfList) => {
-        if (wfList && wfList.length > 0) {
-          setWorkflows(wfList);
-        } else {
-          setWorkflows([]);
-        }
-      })
-      .catch((err) => {
-        console.warn("Workflows fetch returned empty or error", err);
-        setWorkflows([]);
-      });
-  }, []);
+      .then(setWorkflows)
+      .catch((err) => toast.error(err instanceof Error ? err.message : "读取工作流列表失败"));
+  }, [adminAuthenticated]);
 
   const handleOpenChat = (agent: AgentItem) => {
     setCurrentAgent(agent);
@@ -203,11 +197,9 @@ export default function App() {
       });
       toast.success("业务流与代码库配置已成功同步持久化！", "保存成功");
     } catch (err: any) {
-      console.warn("后端持久化未完成，保留本地状态", err);
-      setWorkflows((prev) => {
-        const exists = prev.some((w) => w.id === saved.id);
-        return exists ? prev.map((w) => (w.id === saved.id ? saved : w)) : [saved, ...prev];
-      });
+      console.error("Workflow persistence failed; local state was not changed", err);
+      toast.error(err instanceof Error ? err.message : "工作流保存失败，服务端数据未更改");
+      throw err;
     }
   };
 
@@ -249,6 +241,10 @@ export default function App() {
       });
     }
   }, [currentView, navValue]);
+
+  if (!adminAuthenticated) {
+    return <AdminAccessGate onAuthenticated={() => setAdminAuthenticated(true)} />;
+  }
 
   return (
     <div
