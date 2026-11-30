@@ -1324,35 +1324,25 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                         SSH 私钥认证设置：
                       </div>
 
-                      <Radio.Group
-                        value={sshInputMode}
-                        onChange={(e) => setSshInputMode(e.target.value)}
-                        style={{ marginBottom: 4 }}
-                      >
-                        <Radio value="custom">粘贴 SSH 私钥 (推荐，适用任意机器与云平台)</Radio>
-                        <Radio value="server">使用部署服务器已存在的默认密钥 (~/.ssh/id_ed25519)</Radio>
-                      </Radio.Group>
-
-                      {sshInputMode === "custom" ? (
-                        <div>
-                          <div style={{ fontSize: 12, color: "#475569", marginBottom: 6 }}>
-                            请粘贴您的 SSH 客户端私钥（Private Key 内容，系统仅临时解密调用）：
+                      <div>
+                        <div style={{ fontSize: 12, color: "#475569", marginBottom: 6 }}>
+                          请粘贴专用于此仓库的 SSH 私钥。服务器默认 SSH 身份已关闭；连接还要求服务端 known_hosts 中存在可信主机指纹。
+                        </div>
+                        {editingRepo?.sshKeyConfigured && (
+                          <div style={{ fontSize: 12, color: "#1d4ed8", marginBottom: 6 }}>
+                            已保存的 SSH 私钥不会回传。留空将保留现有凭证；输入新私钥可替换。
                           </div>
-                          <Form.Item name="sshKey" noStyle>
-                            <Input.TextArea
-                              rows={5}
-                              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW&#10;...&#10;-----END OPENSSH PRIVATE KEY-----"
-                              value={customSshKey}
-                              onChange={(e) => setCustomSshKey(e.target.value)}
-                              style={{ fontFamily: "monospace", fontSize: 12, borderRadius: 6 }}
-                            />
-                          </Form.Item>
-                        </div>
-                      ) : (
-                        <div style={{ background: "#ffffff", padding: "10px 14px", borderRadius: 6, border: "1px solid #bfdbfe", fontSize: 12, color: "#1e3a8a" }}>
-                          ℹ️ 系统将直接使用部署环境本机 <code>~/.ssh/id_ed25519</code> 私钥进行握手。请确保您的公钥已添加到代码托管平台的 SSH Keys 中。
-                        </div>
-                      )}
+                        )}
+                        <Form.Item name="sshKey" noStyle>
+                          <Input.TextArea
+                            rows={5}
+                            placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                            value={customSshKey}
+                            onChange={(e) => setCustomSshKey(e.target.value)}
+                            style={{ fontFamily: "monospace", fontSize: 12, borderRadius: 6 }}
+                          />
+                        </Form.Item>
+                      </div>
 
                       <div style={{ display: "flex", justifyContent: "flex-end" }}>
                         <Button
