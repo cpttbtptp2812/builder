@@ -114,7 +114,9 @@ export interface GitRepositoryConfig {
   branch: string;                   // 监控目标分支，如 main, dev, release/v2.1
   authType: "token" | "ssh" | "none"; // 认证方式
   accessToken?: string;             // GitHub / GitLab Access Token
-  sshKey?: string;                  // SSH 私钥
+  sshKey?: string;                  // SSH 私钥（仅提交时使用，不由 API 回传）
+  accessTokenConfigured?: boolean;
+  sshKeyConfigured?: boolean;
   localPath?: string;               // 本地代码仓库物理路径
   pollingIntervalMinutes: number;   // 检查频率（分钟）
   autoAnalyzeCommit: boolean;       // 每次新提交自动代码体检
@@ -129,9 +131,9 @@ export interface GitRepositoryConfig {
   lastCommitAuthor?: string;        // 最近一次提交人
   lastCommitTime?: string;          // 最近一次提交时间
   filesCount?: number;              // 改动文件数
-  healthStatus?: "healthy" | "warning" | "error"; // 健康状态
+  healthStatus?: "healthy" | "warning" | "error" | "unknown"; // 健康状态
   healthMessage?: string;           // 质检概况说明
-  status: "connected" | "disconnected" | "connecting" | "error";
+  status: "connected" | "disconnected" | "connecting" | "error" | "unverified";
   errorMsg?: string;
 }
 
