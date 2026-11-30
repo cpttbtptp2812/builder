@@ -89,19 +89,22 @@ export default function App() {
     if (!platformReady) return;
     checkBackendHealth().then((h) => setHealth(h));
 
-    fetchAgentsApi().then((list) => {
-      if (list && list.length > 0) {
+    fetchAgentsApi()
+      .then((list) => {
         setAgents(list);
-        setCurrentAgent(list[0]);
-      } else {
-        setAgents([]);
-        setCurrentAgent(null);
-      }
-    });
+        setCurrentAgent((current) => current ? list.find((agent) => agent.id === current.id) || list[0] || null : list[0] || null);
+      })
+      .catch((error) => {
+        console.error("Agent list load failed", error);
+        toast.error("Agent 列表读取失败，页面没有用空数据伪装成功。");
+      });
 
-    fetchAuditLogsApi().then((logList) => {
-      if (logList && logList.length > 0) setLogs(logList);
-    });
+    fetchAuditLogsApi()
+      .then(setLogs)
+      .catch((error) => {
+        console.error("Audit log load failed", error);
+        toast.error("审计日志读取失败，请检查后端服务。");
+      });
 
     fetchWorkflowsApi()
       .then((wfList) => {
@@ -112,8 +115,8 @@ export default function App() {
         }
       })
       .catch((err) => {
-        console.warn("Workflows fetch returned empty or error", err);
-        setWorkflows([]);
+        console.error("Workflows fetch failed", err);
+        toast.error("工作流读取失败；未用空列表冒充读取成功。");
       });
   }, [platformReady]);
 
@@ -205,14 +208,15 @@ export default function App() {
     }
   };
 
-  const handleSaveWorkflow = async (saved: PipelineItem) => {
+  const handleSaveWorkflow = async (saved: PipelineItem): Promise<PipelineItem> => {
     try {
       const persisted = await saveWorkflowApi(saved);
       setWorkflows((prev) => {
         const exists = prev.some((w) => w.id === persisted.id);
         return exists ? prev.map((w) => (w.id === persisted.id ? persisted : w)) : [persisted, ...prev];
       });
-      toast.success("业务流与代码库配置已成功同步持久化！", "保存成功");
+      toast.success("工作流已保存到数据库。", "保存成功");
+      return persisted;
     } catch (err: any) {
       console.error("Workflow persistence failed", err);
       toast.error(err instanceof Error ? err.message : "工作流保存失败，数据未写入");

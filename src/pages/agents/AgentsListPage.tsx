@@ -44,7 +44,7 @@ export default function AgentsListPage({
   // 表单状态
   const [formName, setFormName] = useState("");
   const [formDesc, setFormDesc] = useState("");
-  const [formModel, setFormModel] = useState("deepseek-chat");
+  const [formModel, setFormModel] = useState("");
   const [formPrompt, setFormPrompt] = useState("");
   const [formTemp, setFormTemp] = useState(0.7);
   const [availableTools, setAvailableTools] = useState<AgentToolOption[]>([]);
@@ -65,7 +65,7 @@ export default function AgentsListPage({
     setEditingAgent(null);
     setFormName("");
     setFormDesc("");
-    setFormModel("deepseek-chat");
+    setFormModel("");
     setFormPrompt("你是一个专业高效的业务智能助手，请依据事实严谨回答。");
     setFormTemp(0.7);
     setFormSelectedTools(availableTools.map((tool) => tool.name));
@@ -108,12 +108,12 @@ export default function AgentsListPage({
           selectedTools: formSelectedTools,
           kbCount: formKbCount,
           enableMemory: formEnableMemory,
-          updatedAt: "刚刚",
+          updatedAt: undefined,
         });
         toast.success(`Agent【${formName}】配置已保存`);
       } else {
         await onCreateAgent({
-          id: `agent-${Date.now().toString().slice(-4)}`,
+          id: `agent-${crypto.randomUUID()}`,
           name: formName.trim(),
           description: formDesc,
           avatarColor: "bg-blue-600",
@@ -124,8 +124,8 @@ export default function AgentsListPage({
           selectedTools: formSelectedTools,
           kbCount: formKbCount,
           enableMemory: formEnableMemory,
-          status: "PUBLISHED",
-          updatedAt: "刚刚",
+          status: "DRAFT",
+          updatedAt: undefined,
         });
         toast.success(`Agent【${formName}】已创建`);
       }
@@ -156,7 +156,7 @@ export default function AgentsListPage({
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">智能体中心</h1>
             <p className="text-xs text-slate-500 mt-1">
-              构建、配置并发布具备私有知识库检索与业务工具调用能力的专业生产级智能体
+              创建并配置 Agent，选择实际可用的模型、工具与知识库
             </p>
           </div>
           <button

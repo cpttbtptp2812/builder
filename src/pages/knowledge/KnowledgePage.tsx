@@ -34,6 +34,7 @@ export default function KnowledgePage() {
   const toast = useToast();
   const [chunks, setChunks] = useState<KnowledgeChunkItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   // 混合检索测试台状态 (默认为空，由用户真实输入)
@@ -65,6 +66,10 @@ export default function KnowledgePage() {
     try {
       const data = await fetchKnowledgeChunksApi();
       setChunks(data);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "知识库读取失败");
+      toast.error("知识库读取失败，当前列表不是空知识库。");
     } finally {
       setLoading(false);
     }
@@ -376,6 +381,7 @@ export default function KnowledgePage() {
             </div>
           </div>
 
+          {loadError && <div role="alert" className="m-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">读取失败：{loadError}</div>}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>

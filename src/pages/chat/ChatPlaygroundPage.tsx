@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { downloadSummaryReport } from "@/lib/reportExport";
 import { AgentItem, PipelineItem } from "../../types/platform";
+import { platformApiFetch } from "../../services/api";
 import {
   fetchSessionsApi,
   createSessionApi,
@@ -199,14 +200,7 @@ export default function ChatPlaygroundPage({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // 系统模型配置（优先读取持久化缓存，杜绝加载瞬间闪烁沙箱）
-  const [systemModel, setSystemModel] = useState<string>(() => {
-    try {
-      const cached = localStorage.getItem("ownagent_active_model");
-      return cached || "qwen-plus";
-    } catch {
-      return "qwen-plus";
-    }
-  });
+  const [systemModel, setSystemModel] = useState<string>("");
   const [systemBaseUrl, setSystemBaseUrl] = useState<string>("");
   const [modelProbe, setModelProbe] = useState<{
     connected: boolean;
@@ -249,32 +243,6 @@ export default function ChatPlaygroundPage({
   }, []);
 
   // 本地持久化聊天消息缓存；运行观测数据统一从后端 Run API 读取
-  const LOCAL_CACHE_KEY = "ownagent_rich_session_cache_v2";
-  const sessionMessagesCacheRef = useRef<Record<string, Message[]>>((() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_CACHE_KEY);
-      const stored = raw ? JSON.parse(raw) : {};
-      return Object.fromEntries(Object.entries(stored).map(([sessionId, entries]) => [
-        sessionId,
-        Array.isArray(entries) ? entries.map((entry: any) => {
-          const { reasoning: _hiddenReasoning, ...safeMessage } = entry || {};
-          return safeMessage;
-        }) : [],
-      ]));
-    } catch {
-      return {};
-    }
-  })());
-
-  useEffect(() => {
-    if (currentSessionId && messages.length > 0) {
-      sessionMessagesCacheRef.current[currentSessionId] = messages;
-      try {
-        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(sessionMessagesCacheRef.current));
-      } catch { }
-    }
-  }, [messages, currentSessionId]);
-
   // 1. 初始化拉取会话列表、系统配置与大模型真实健康探针
   useEffect(() => {
     fetchSessionsApi()
@@ -291,29 +259,26 @@ export default function ChatPlaygroundPage({
       .finally(() => setSessionBootstrapReady(true));
 
     const refreshModelAndConfig = () => {
-      fetch("/api/settings/config")
+      platformApiFetch("/api/settings/config")
         .then((res) => (res.ok ? res.json() : null))
         .then((cfg) => {
           if (cfg) {
             setIsBackendConnected(true);
             if (cfg.LLM_MODEL) {
               setSystemModel(cfg.LLM_MODEL);
-              try { localStorage.setItem("ownagent_active_model", cfg.LLM_MODEL); } catch { }
+  
             }
             if (cfg.LLM_BASE_URL) setSystemBaseUrl(cfg.LLM_BASE_URL);
           }
         })
         .catch(() => setIsBackendConnected(false));
 
-      fetch("/api/system/model-probe")
+      platformApiFetch("/api/system/model-probe")
         .then((res) => (res.ok ? res.json() : null))
         .then((probe) => {
           if (probe) {
             setModelProbe(probe);
-            try {
-              localStorage.setItem("ownagent_probe_cache", JSON.stringify(probe));
-              if (probe.model) localStorage.setItem("ownagent_active_model", probe.model);
-            } catch { }
+
             if (probe.model) setSystemModel(probe.model);
           }
         })
@@ -329,7 +294,7 @@ export default function ChatPlaygroundPage({
         setIsBackendConnected(true);
         if (d.model) {
           setSystemModel(d.model);
-          try { localStorage.setItem("ownagent_active_model", d.model); } catch { }
+
         }
         if (d.baseUrl) setSystemBaseUrl(d.baseUrl);
         const newProbe = {
@@ -341,7 +306,7 @@ export default function ChatPlaygroundPage({
           message: d.message || "模型服务连接正常",
         };
         setModelProbe(newProbe);
-        try { localStorage.setItem("ownagent_probe_cache", JSON.stringify(newProbe)); } catch { }
+
       }
       refreshModelAndConfig();
     };
@@ -374,32 +339,18 @@ export default function ChatPlaygroundPage({
           if (isGeneratingRef.current || currentSessionIdRef.current !== currentSessionId) {
             return;
           }
-          const cached = sessionMessagesCacheRef.current[currentSessionId];
           const safeHistory = (history || []).map((message: any) => {
             const { reasoning: _hiddenReasoning, ...safeMessage } = message || {};
             return safeMessage as Message;
           });
-          if (cached && cached.length > 0) {
-            const merged = (safeHistory.length > 0 ? safeHistory : cached).map((h) => {
-              const hit = cached.find((c) => c.id === h.id || c.content === h.content);
-              return hit ? { ...h, ...hit } : h;
-            });
-            setMessages(merged);
-          } else {
-            setMessages(safeHistory);
-          }
+          setMessages(safeHistory);
         })
         .catch((error: any) => {
           if (isGeneratingRef.current || currentSessionIdRef.current !== currentSessionId) {
             return;
           }
-          const cached = sessionMessagesCacheRef.current[currentSessionId];
-          setMessages(cached && cached.length > 0 ? cached : []);
-          toast.warning(
-            cached && cached.length > 0
-              ? "历史消息接口暂时不可用，已显示本地缓存"
-              : "历史消息加载失败，请检查后端连接后重试"
-          );
+          setMessages([]);
+          toast.error("历史消息加载失败，未用本地缓存替代服务端数据。请检查后端连接后重试。");
           console.warn("[chat] Failed to load session history", error);
         });
     }
@@ -510,7 +461,7 @@ export default function ChatPlaygroundPage({
       abortControllerRef.current = null;
     }
     if (currentSessionId) {
-      fetch(`/api/chat/abort?sessionId=${encodeURIComponent(currentSessionId)}`, { method: "POST" }).catch(() => { });
+      platformApiFetch(`/api/chat/abort?sessionId=${encodeURIComponent(currentSessionId)}`, { method: "POST" }).catch(() => { });
     }
     isGeneratingRef.current = false;
     setIsGenerating(false);
@@ -554,10 +505,13 @@ export default function ChatPlaygroundPage({
 
     // 2. The selected Agent's model is authoritative for this run.
     // Fall back to the global provider model only when the Agent has no model.
-    const effectiveModel =
-      currentAgent?.model?.trim() ||
-      systemModel ||
-      "qwen-plus";
+    const effectiveModel = currentAgent?.model?.trim() || systemModel.trim();
+    if (!effectiveModel) {
+      isGeneratingRef.current = false;
+      setIsGenerating(false);
+      toast.error("尚未配置可用模型。请先到系统设置保存模型服务商、模型名称和 API Key。");
+      return;
+    }
 
     const userMsgId = `u-${Date.now()}`;
     const asstMsgId = `a-${Date.now()}`;

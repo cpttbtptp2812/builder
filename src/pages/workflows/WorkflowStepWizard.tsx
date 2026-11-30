@@ -30,7 +30,6 @@ import {
   PromptSuggestionItem,
 } from "../../types/platform";
 import {
-  saveWorkflowApi,
   fetchWorkflowDefinitionApi,
 } from "../../services/api";
 import Step1Repositories from "./wizard/Step1Repositories";
@@ -44,7 +43,7 @@ const { Text, Title, Paragraph } = Typography;
 interface WorkflowStepWizardProps {
   workflow?: PipelineItem | null;
   onBack: () => void;
-  onSave?: (saved: PipelineItem) => void;
+  onSave?: (saved: PipelineItem) => Promise<PipelineItem | void> | PipelineItem | void;
 }
 
 export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
@@ -68,7 +67,7 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   };
 
   // 业务流基本属性 (纯净无假数据，由用户自主从头配置)
-  const [name, setName] = useState(workflow?.name || "新建代码审查智能体");
+  const [name, setName] = useState(workflow?.name || "");
   const [description, setDescription] = useState(workflow?.description || "");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
 
@@ -133,47 +132,49 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
   }, [workflow?.id]);
 
   // 保存全部配置（真实保存至数据库）
-  const handleSaveAll = async () => {
+  const handleSaveAll = async (overrides: Partial<{ prompts: PromptItem[]; systemPrompt: string; skills: AgentSkillItem[]; mcpServers: McpServerConfig[] }> = {}) => {
+    if (!name.trim()) {
+      message.warning("请先填写工作流名称");
+      return;
+    }
+    const nextSystemPrompt = overrides.systemPrompt ?? systemPrompt;
+    const nextPrompts = overrides.prompts ?? prompts;
+    const nextSkills = overrides.skills ?? skills;
+    const nextMcpServers = overrides.mcpServers ?? mcpServers;
     const updatedWorkflow: PipelineItem = {
       ...(workflow || {
-        id: `wf-${Date.now()}`,
-        name,
+        id: `wf-${crypto.randomUUID()}`,
+        name: name.trim(),
         description,
-        status: "active",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        category: "代码协同",
-        badge: "Git 智能守护",
-        tags: ["Git监控", "代码体检", "安全合规"],
+        category: "",
+        badge: "",
+        tags: [],
         enabled: true,
-        promptTemplate: systemPrompt,
+        promptTemplate: nextSystemPrompt,
       }),
-      name,
+      name: name.trim(),
       description,
-      status: "active",
       gitRepositories: gitRepos,
-      mcpServers,
-      skills: skills as any,
+      mcpServers: nextMcpServers,
+      skills: nextSkills as any,
       promptConfig: {
-        systemPrompt,
+        systemPrompt: nextSystemPrompt,
         greetingMessage,
         persona: responseStyle,
         suggestions,
         variables: [],
         safetyRules: [],
         userPromptTemplate: systemPrompt,
-        prompts,
+        prompts: nextPrompts,
       },
-      promptTemplate: systemPrompt,
-      updatedAt: new Date().toISOString(),
+      promptTemplate: nextSystemPrompt,
     };
 
     try {
-      const persisted = await saveWorkflowApi(updatedWorkflow);
-      if (onSave) {
-        onSave(persisted);
-      }
-      message.success("智能体与提示词配置已成功保存到真实数据库！");
+      const persisted = onSave
+        ? await onSave(updatedWorkflow)
+        : await saveWorkflowApi(updatedWorkflow);
+      message.success("工作流配置已保存到数据库。");
     } catch (err: any) {
       console.error("Save workflow error:", err);
       message.error("保存失败，请检查数据库服务连接");

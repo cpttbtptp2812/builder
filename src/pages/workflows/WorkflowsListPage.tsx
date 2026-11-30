@@ -39,7 +39,7 @@ interface WorkflowsListPageProps {
   onOpenCreate?: () => void;
   onOpenEdit?: (wf: PipelineItem) => void;
   onDelete: (id: string) => void;
-  onSaveWorkflow?: (wf: PipelineItem) => void;
+  onSaveWorkflow?: (wf: PipelineItem) => Promise<PipelineItem | void> | PipelineItem | void;
   hideHeader?: boolean;
 }
 
@@ -134,9 +134,9 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
       <WorkflowStepWizard
         workflow={activeWorkflow}
         onBack={() => setViewMode("hub")}
-        onSave={(saved) => {
-          if (onSaveWorkflow) onSaveWorkflow(saved);
-          setActiveWorkflow(saved);
+        onSave={async (saved) => {
+          const persisted = onSaveWorkflow ? await onSaveWorkflow(saved) : saved;
+          if (persisted) setActiveWorkflow(persisted);
         }}
       />
     );
