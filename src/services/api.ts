@@ -17,12 +17,32 @@ import {
 } from "../types/platform";
 
 // GitHub Pages and custom-domain builds can point API traffic at the deployed backend.
+// The platform admin key is kept in memory only and is never persisted by the browser.
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
-const apiFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+let platformAdminApiKey = "";
+
+export function setPlatformAdminApiKey(value: string) {
+  platformAdminApiKey = value.trim();
+}
+
+export async function verifyPlatformAdminApiKey(value: string): Promise<void> {
+  const response = await fetch(API_BASE + "/api/admin/session", {
+    method: "GET",
+    headers: { "X-OwnAgent-Admin-Key": value.trim(), Accept: "application/json" },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.ok !== true) {
+    throw new Error(body?.error?.message || `平台管理员验证失败（HTTP ${response.status}）`);
+  }
+}
+
+export const apiFetch = (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
   const target = typeof input === "string" && input.startsWith("/") && API_BASE
     ? API_BASE + input
     : input;
-  return fetch(target, init);
+  const headers = new Headers(init.headers || {});
+  if (platformAdminApiKey) headers.set("X-OwnAgent-Admin-Key", platformAdminApiKey);
+  return fetch(target, { ...init, headers });
 };
 
 export interface ChatStreamPayload {
@@ -63,30 +83,26 @@ export interface StreamEventHandlers {
 // 1. 智能体 Agent API
 // ==========================================
 export async function fetchAgentsApi(): Promise<AgentItem[]> {
-  try {
-    const res = await apiFetch("/api/agents");
-    if (!res.ok) throw new Error("Failed to fetch agents");
-    const data = await res.json();
-    return data.map((item: any) => ({
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      avatarColor: item.avatar || "bg-blue-600",
-      model: item.model || "deepseek-chat",
-      temperature: item.temperature ?? 0.7,
-      systemPrompt: item.systemPrompt || "",
-      toolsCount: typeof item.toolsCount === "number" ? item.toolsCount : 0,
-      selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
-        (typeof item.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(item.selectedToolsJson); return Array.isArray(value) ? value : undefined; } catch { return undefined; } })() : undefined),
-      kbCount: typeof item.kbCount === "number" ? item.kbCount : 0,
-      enableMemory: item.enableMemory !== false,
-      status: item.status || "PUBLISHED",
-      updatedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "刚刚",
-    }));
-  } catch (err) {
-    console.warn("[ownagent] 后端智能体获取失败", err);
-    return [];
-  }
+  const res = await apiFetch("/api/agents");
+  if (!res.ok) throw new Error(`读取 Agent 失败（HTTP ${res.status}）`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("Agent 列表接口返回格式无效");
+  return data.map((item: any) => ({
+    id: item.id,
+    name: item.name,
+    description: item.description || "",
+    avatarColor: item.avatar || "bg-blue-600",
+    model: item.model || "未配置",
+    temperature: item.temperature ?? 0.7,
+    systemPrompt: item.systemPrompt || "",
+    toolsCount: typeof item.toolsCount === "number" ? item.toolsCount : 0,
+    selectedTools: Array.isArray(item.selectedTools) ? item.selectedTools :
+      (typeof item.selectedToolsJson === "string" ? (() => { try { const value = JSON.parse(item.selectedToolsJson); return Array.isArray(value) ? value : undefined; } catch { return undefined; } })() : undefined),
+    kbCount: typeof item.kbCount === "number" ? item.kbCount : 0,
+    enableMemory: item.enableMemory !== false,
+    status: item.status === "PUBLISHED" || item.status === "DRAFT" || item.status === "OFFLINE" ? item.status : "OFFLINE",
+    updatedAt: item.updatedAt || item.createdAt ? new Date(item.updatedAt || item.createdAt).toLocaleDateString() : "—",
+  }));
 }
 
 export async function saveAgentApi(agent: Partial<AgentItem>): Promise<AgentItem> {
