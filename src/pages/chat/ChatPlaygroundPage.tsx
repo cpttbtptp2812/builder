@@ -224,32 +224,7 @@ export default function ChatPlaygroundPage({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // 本地持久化聊天消息缓存；运行观测数据统一从后端 Run API 读取
-  const LOCAL_CACHE_KEY = "ownagent_rich_session_cache_v2";
-  const sessionMessagesCacheRef = useRef<Record<string, Message[]>>((() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_CACHE_KEY);
-      const stored = raw ? JSON.parse(raw) : {};
-      return Object.fromEntries(Object.entries(stored).map(([sessionId, entries]) => [
-        sessionId,
-        Array.isArray(entries) ? entries.map((entry: any) => {
-          const { reasoning: _hiddenReasoning, ...safeMessage } = entry || {};
-          return safeMessage;
-        }) : [],
-      ]));
-    } catch {
-      return {};
-    }
-  })());
-
-  useEffect(() => {
-    if (currentSessionId && messages.length > 0) {
-      sessionMessagesCacheRef.current[currentSessionId] = messages;
-      try {
-        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(sessionMessagesCacheRef.current));
-      } catch { }
-    }
-  }, [messages, currentSessionId]);
+  // Chat content is not persisted in browser storage; the backend is the only history source.
 
   // 1. 初始化拉取会话列表、系统配置与大模型真实健康探针
   useEffect(() => {
@@ -349,32 +324,18 @@ export default function ChatPlaygroundPage({
           if (isGeneratingRef.current || currentSessionIdRef.current !== currentSessionId) {
             return;
           }
-          const cached = sessionMessagesCacheRef.current[currentSessionId];
           const safeHistory = (history || []).map((message: any) => {
             const { reasoning: _hiddenReasoning, ...safeMessage } = message || {};
             return safeMessage as Message;
           });
-          if (cached && cached.length > 0) {
-            const merged = (safeHistory.length > 0 ? safeHistory : cached).map((h) => {
-              const hit = cached.find((c) => c.id === h.id || c.content === h.content);
-              return hit ? { ...h, ...hit } : h;
-            });
-            setMessages(merged);
-          } else {
-            setMessages(safeHistory);
-          }
+          setMessages(safeHistory);
         })
         .catch((error: any) => {
           if (isGeneratingRef.current || currentSessionIdRef.current !== currentSessionId) {
             return;
           }
-          const cached = sessionMessagesCacheRef.current[currentSessionId];
-          setMessages(cached && cached.length > 0 ? cached : []);
-          toast.warning(
-            cached && cached.length > 0
-              ? "历史消息接口暂时不可用，已显示本地缓存"
-              : "历史消息加载失败，请检查后端连接后重试"
-          );
+          setMessages([]);
+          toast.warning("历史消息加载失败，未使用浏览器本地缓存；请检查后端连接后重试");
           console.warn("[chat] Failed to load session history", error);
         });
     }
