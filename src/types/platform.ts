@@ -7,7 +7,7 @@ export type StepActionType =
   | "RULE_CHECK"      // 规则计算与判断
   | "HTTP_TOOL"       // 外部 API / 接口调用
   | "HITL_APPROVAL"   // 人工安全审批与复核
-  | "LLM_REDUCE";     // 大模型总结与结果输出
+  | "AUDIT_SUMMARY";  // 本地审计摘要渲染，不计作模型调用
 
 export interface PipelineStep {
   id: string;
