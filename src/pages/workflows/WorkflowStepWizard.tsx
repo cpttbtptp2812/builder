@@ -138,52 +138,106 @@ export const WorkflowStepWizard: React.FC<WorkflowStepWizardProps> = ({
       });
   }, [workflow?.id]);
 
-  // 保存全部配置（真实保存至数据库）
-  const handleSaveAll = async () => {
+  // Save user configuration. Child panels persist without closing the editor.
+  const handleSaveAll = async (
+    patch?: {
+      prompts?: PromptItem[];
+      systemPrompt?: string;
+      skills?: AgentSkillItem[];
+      mcpServers?: McpServerConfig[];
+    },
+    closeAfterSave = false
+  ) => {
     if (!name.trim()) {
       message.error("请填写工作流名称");
       return;
     }
+
+    let parsedSteps: any[];
+    try {
+      parsedSteps = JSON.parse(topologyText || "[]");
+      if (!Array.isArray(parsedSteps)) throw new Error("执行节点必须是 JSON 数组");
+      const ids = parsedSteps.map((step) => step?.id).filter((id) => typeof id === "string" && id.trim());
+      if (ids.length !== parsedSteps.length) throw new Error("每个执行节点都必须提供非空 id");
+      if (new Set(ids).size !== ids.length) throw new Error("执行节点 id 不能重复");
+      for (const step of parsedSteps) {
+        if (!step || typeof step !== "object" || Array.isArray(step)) throw new Error("执行节点必须是对象");
+        if (!["INPUT_EXTRACT", "RULE_CHECK", "HITL_APPROVAL", "HTTP_TOOL", "AUDIT_SUMMARY"].includes(step.type)) {
+          throw new Error("存在不支持的节点类型: " + String(step.type));
+        }
+        if (step.dependsOn !== undefined && (!Array.isArray(step.dependsOn) || step.dependsOn.some((id: unknown) => typeof id !== "string"))) {
+          throw new Error("dependsOn 必须是字符串数组");
+        }
+      }
+      const idSet = new Set(ids);
+      for (const step of parsedSteps) {
+        for (const dependency of step.dependsOn || []) {
+          if (!idSet.has(dependency)) throw new Error("节点 " + step.id + " 引用了不存在的依赖 " + dependency);
+        }
+      }
+      setTopologyError(null);
+    } catch (error: any) {
+      const text = error?.message || "执行节点 JSON 无效";
+      setTopologyError(text);
+      message.error(text);
+      return;
+    }
+
+    const resolvedSystemPrompt = patch?.systemPrompt ?? systemPrompt;
+    const resolvedPrompts = patch?.prompts ?? prompts;
+    const resolvedSkills = patch?.skills ?? skills;
+    const resolvedMcpServers = patch?.mcpServers ?? mcpServers;
     const updatedWorkflow: PipelineItem = {
       ...(workflow || {
         id: "",
         name,
         description,
-        createdAt: "—",
-        updatedAt: "—",
         category: "",
         badge: "",
         tags: [],
         enabled: true,
-        promptTemplate: systemPrompt,
+        promptTemplate: resolvedSystemPrompt,
       }),
       name,
       description,
       gitRepositories: gitRepos,
-      mcpServers,
-      skills: skills as any,
+      mcpServers: resolvedMcpServers,
+      skills: resolvedSkills as any,
       promptConfig: {
-        systemPrompt,
+        systemPrompt: resolvedSystemPrompt,
         greetingMessage,
         persona: responseStyle,
         suggestions,
         variables: [],
         safetyRules: [],
-        userPromptTemplate: systemPrompt,
-        prompts,
+        userPromptTemplate: resolvedSystemPrompt,
+        prompts: resolvedPrompts,
       },
-      promptTemplate: systemPrompt,
+      promptTemplate: resolvedSystemPrompt,
+      steps: parsedSteps,
+      topologyJson: JSON.stringify(parsedSteps),
     };
 
     try {
       const persisted = await saveWorkflowApi(updatedWorkflow);
-      if (onSave) {
-        onSave(persisted);
-      }
-      message.success("智能体与提示词配置已成功保存到真实数据库！");
+      if (closeAfterSave) onSave?.(persisted);
+      message.success(closeAfterSave ? "配置已保存" : "配置已保存，仍可继续编辑");
     } catch (err: any) {
       console.error("Save workflow error:", err);
-      message.error("保存失败，请检查数据库服务连接");
+      message.error("保存失败，请检查后端连接后重试");
+    }
+  };
+
+  const handleValidateTopologyJson = () => {
+    try {
+      const parsed = JSON.parse(topologyText || "[]");
+      if (!Array.isArray(parsed)) throw new Error("执行节点必须是 JSON 数组");
+      setTopologyError(null);
+      message.success("JSON 格式有效，共 " + parsed.length + " 个节点；依赖环路会在运行前由后端校验");
+    } catch (error: any) {
+      const text = error?.message || "执行节点 JSON 无效";
+      setTopologyError(text);
+      message.error(text);
     }
   };
 
