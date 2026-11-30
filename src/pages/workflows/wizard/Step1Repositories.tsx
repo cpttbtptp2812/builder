@@ -141,7 +141,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
   const [authenticating, setAuthenticating] = useState(false);
 
   // SSH 模式细分：直接粘贴私钥内容 vs 选用服务器本机默认密钥
-  const [sshInputMode, setSshInputMode] = useState<"custom" | "server">("custom");
+  const [sshInputMode, setSshInputMode] = useState<"custom">("custom");
   const [customSshKey, setCustomSshKey] = useState("");
 
   // 2. 仓库获取模式：Token 直读名下仓库 vs 手动输入 URL
@@ -1205,7 +1205,7 @@ export const Step1Repositories: React.FC<Step1RepositoriesProps> = ({
                           <span>SSH 密钥认证</span>
                         </div>
                         <div style={{ fontSize: 11.5, color: "#64748b", lineHeight: 1.5 }}>
-                          粘贴 SSH 私钥或选用服务器默认密钥，免密握手
+                          使用专用 SSH 私钥，服务端校验主机指纹后连接
                         </div>
                       </div>
 
