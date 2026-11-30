@@ -109,10 +109,11 @@ const QUICK_PRESETS: QuickPreset[] = [
 
 export default function SettingsPage() {
   const toast = useToast();
-  const [baseUrl, setBaseUrl] = useState("https://dashscope.aliyuncs.com/compatible-mode/v1");
+  const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [modelName, setModelName] = useState("qwen-plus");
-  const [embeddingModel, setEmbeddingModel] = useState("text-embedding-v3");
+  const [modelName, setModelName] = useState("");
+  const [embeddingModel, setEmbeddingModel] = useState("");
+  const [hasSavedApiKey, setHasSavedApiKey] = useState(false);
 
   const [showKey, setShowKey] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -172,7 +173,7 @@ export default function SettingsPage() {
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: any) => {
         if (data.LLM_BASE_URL) setBaseUrl(data.LLM_BASE_URL);
-        if (data.LLM_API_KEY && data.LLM_API_KEY !== "ollama") setApiKey(data.LLM_API_KEY);
+        setHasSavedApiKey(data.LLM_API_KEY_CONFIGURED === true);
         if (data.LLM_MODEL) setModelName(data.LLM_MODEL);
         if (data.EMBEDDING_MODEL) setEmbeddingModel(data.EMBEDDING_MODEL);
       })
@@ -309,6 +310,7 @@ export default function SettingsPage() {
       });
 
       if (saveRes.ok) {
+        if (cleanApiKey) setHasSavedApiKey(true);
         setIsSaved(true);
         const probeDetail = {
           connected: resData.ok === true,
@@ -456,12 +458,12 @@ export default function SettingsPage() {
                 type={showKey ? "text" : "password"}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={matchedPreset ? matchedPreset.placeholder : "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+                placeholder={hasSavedApiKey ? "密钥已配置（不回显）；留空保留现有密钥" : matchedPreset ? matchedPreset.placeholder : "填写服务商 API Key"}
                 className="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition"
               />
             </div>
             <p className="text-[11px] text-slate-400">
-              密钥仅安全保存在您的本地后端数据库中，浏览器不直连第三方服务，杜绝泄露与盗刷。
+              密钥只保存在后端数据库，接口不会回传密钥明文。留空表示保留已保存的密钥。
             </p>
           </div>
 
