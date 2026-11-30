@@ -37,7 +37,6 @@ import {
   deleteSessionApi,
   fetchMessagesApi,
   streamChatFromBackend,
-  decideApprovalApi,
   SessionItem,
   apiFetch,
 } from "../../services/api";
@@ -64,15 +63,6 @@ export interface ToolCallItem {
   result?: any;
 }
 
-export interface ApprovalTicketItem {
-  ticketId: string;
-  sql?: string;
-  warning?: string;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "EXECUTION_FAILED";
-  affectedRows?: number;
-  message?: string;
-}
-
 interface Message {
   id: string;
   role: "user" | "assistant";
@@ -89,7 +79,6 @@ interface Message {
     isRealVector?: boolean;
   };
   toolCalls?: ToolCallItem[];
-  approvalTicket?: ApprovalTicketItem;
   tokens?: number;
   duration?: string;
   isCached?: boolean;
@@ -395,61 +384,6 @@ export default function ChatPlaygroundPage({
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isGenerating]);
 
-  // 人机协同审批通过：真实调用后端执行高危写操作并断点续跑
-  const handleApproveTicket = async (msgId: string, ticketId: string) => {
-    try {
-      const res = await decideApprovalApi(ticketId, "APPROVE");
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msgId && m.approvalTicket
-            ? {
-              ...m,
-              approvalTicket: {
-                ...m.approvalTicket,
-                status: "APPROVED",
-                affectedRows: res.affectedRows,
-                message: res.message,
-              },
-              content:
-                (m.content ? m.content + "\n\n" : "") +
-                `> ✅ **【管理员审批通过】** 审批人已同意执行变更操作。\n> 真实执行结果：变更生效，受影响行数: ${res.affectedRows ?? 1} 行。`,
-            }
-            : m
-        )
-      );
-      toast.success(`审批已通过，受影响行数: ${res.affectedRows ?? 1} 行`, "审批放行生效");
-    } catch (e: any) {
-      toast.error(e.message || "审批接口未响应", "审批执行失败");
-    }
-  };
-
-  // 审批驳回：安全阻断变更操作
-  const handleRejectTicket = async (msgId: string, ticketId: string) => {
-    try {
-      const res = await decideApprovalApi(ticketId, "REJECT");
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msgId && m.approvalTicket
-            ? {
-              ...m,
-              approvalTicket: {
-                ...m.approvalTicket,
-                status: "REJECTED",
-                message: res.message,
-              },
-              content:
-                (m.content ? m.content + "\n\n" : "") +
-                `> ❌ **【管理员审批驳回】** 审批人已驳回该变更指令，已安全阻断。`,
-            }
-            : m
-        )
-      );
-      toast.warning("已驳回该高危操作，变更未生效并已留痕", "操作阻断成功");
-    } catch (e: any) {
-      toast.error(e.message || "接口未响应", "驳回处理失败");
-    }
-  };
-
   // 开启新会话
   const handleCreateNewSession = async () => {
     if (isGeneratingRef.current) {
@@ -628,24 +562,6 @@ export default function ChatPlaygroundPage({
               })
             );
           },
-          onApprovalRequired: (ticketData) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === asstMsgId
-                  ? {
-                    ...m,
-                    isThinking: false,
-                    approvalTicket: {
-                      ticketId: ticketData.ticketId,
-                      sql: ticketData.sql,
-                      status: (ticketData.status as any) || "PENDING",
-                      warning: ticketData.warning,
-                    },
-                  }
-                  : m
-              )
-            );
-          },
           onDelta: (chunk) => {
             if (!firstTokenTs) {
               firstTokenTs = Date.now();
@@ -735,11 +651,9 @@ export default function ChatPlaygroundPage({
               ? {
                 ...m,
                 content: m.content || (
-                  m.approvalTicket
-                    ? "已生成操作审批请求，请先完成下方人工审批。"
-                    : terminalEventReceived
-                      ? "【未收到文本回复】本次请求已结束，但模型没有返回正文。请查看右侧执行轨迹，或检查后端模型响应。"
-                      : "【响应意外结束】连接已关闭，但没有收到模型完成事件。请检查后端日志与 SSE 输出。"
+                  terminalEventReceived
+                    ? "【未收到文本回复】本次请求已结束，但模型没有返回正文。请查看右侧执行轨迹，或检查后端模型响应。"
+                    : "【响应意外结束】连接已关闭，但没有收到模型完成事件。请检查后端日志与 SSE 输出。"
                 ),
                 isThinking: false,
               }
@@ -1490,34 +1404,6 @@ export default function ChatPlaygroundPage({
                               </span>
                             )}
                           </div>
-
-                          {/* 生产级高危写操作人工协同审批卡片 */}
-                          {msg.approvalTicket && (
-                            <div className="p-4 bg-amber-50/90 border border-amber-300 rounded-2xl space-y-3 shadow-xs">
-                              <div className="flex items-center justify-between text-xs">
-                                <div className="flex items-center gap-2 font-bold text-amber-900">
-                                  <ShieldAlert className="w-4 h-4 text-amber-600" />
-                                  <span>高危操作触发安全拦截 · 人工复核审批单</span>
-                                </div>
-                                <span className="font-mono text-[11px] bg-amber-200/80 text-amber-900 px-2.5 py-0.5 rounded-full font-bold">
-                                  单号: {msg.approvalTicket.ticketId}
-                                </span>
-                              </div>
-
-                              <div className="p-2.5 bg-amber-100/60 border border-amber-200 rounded-xl text-[11.5px] text-amber-900 font-medium">
-                                ⚠️ <strong>重要：</strong>确认后将修改数据库，请仔细核对。
-                              </div>
-
-                              <div className="text-xs text-amber-800 leading-relaxed font-medium">
-                                {msg.approvalTicket.warning || "检测到涉及修改或变更数据的敏感指令，已自动暂停并等待安全复核。请授权负责人核准或驳回。"}
-                              </div>
-
-                              {msg.approvalTicket.sql && (
-                                <div className="p-3 bg-slate-900 text-amber-300 rounded-xl font-mono text-xs overflow-x-auto border border-slate-800">
-                                  <div className="text-[10px] text-slate-400 mb-1">拟执行变更指令 (SQL)：</div>
-                                  <code>{msg.approvalTicket.sql}</code>
-                                </div>
-                              )}
 
                               {msg.approvalTicket.status === "PENDING" ? (
                                 <div className="flex flex-wrap items-center gap-3 pt-1">
