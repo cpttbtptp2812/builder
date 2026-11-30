@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ChatPlaygroundPage from "./pages/chat/ChatPlaygroundPage";
 import WorkflowsListPage from "./pages/workflows/WorkflowsListPage";
 import WorkflowDesignerPage from "./pages/workflows/WorkflowDesignerPage";
@@ -9,11 +9,11 @@ import ToolsMarketPage from "./pages/tools/ToolsMarketPage";
 import EvaluationPage from "./pages/evaluation/EvaluationPage";
 import RunsPage from "./pages/runs/RunsPage";
 import IntegrationsPage from "./pages/integrations/IntegrationsPage";
-import PlatformAccessGate from "./components/PlatformAccessGate";
 import {
   AgentItem,
   AuditLogItem,
   PipelineItem,
+  DEFAULT_ENTERPRISE_WORKFLOWS,
 } from "./types/platform";
 import {
   fetchAgentsApi,
@@ -24,7 +24,6 @@ import {
   fetchWorkflowsApi,
   deleteWorkflowApi,
   saveWorkflowApi,
-  clearPlatformApiKey,
 } from "./services/api";
 import { useToast } from "./context/ToastContext";
 import {
@@ -53,8 +52,6 @@ export type ViewMode =
 
 export default function App() {
   const toast = useToast();
-  const [platformReady, setPlatformReady] = useState(false);
-  const handlePlatformAuthenticated = useCallback(() => setPlatformReady(true), []);
   const [currentView, setCurrentView] = useState<ViewMode>("chat");
   const [navDirection, setNavDirection] = useState<"forward" | "backward">("forward");
 
@@ -84,9 +81,8 @@ export default function App() {
   >(undefined);
   const [evaluationMessage, setEvaluationMessage] = useState<any>(null);
 
-  // Load private Studio data only after the platform access key has been verified.
+  // 初始化探测后端健康度并加载业务数据
   useEffect(() => {
-    if (!platformReady) return;
     checkBackendHealth().then((h) => setHealth(h));
 
     fetchAgentsApi().then((list) => {
@@ -115,7 +111,7 @@ export default function App() {
         console.warn("Workflows fetch returned empty or error", err);
         setWorkflows([]);
       });
-  }, [platformReady]);
+  }, []);
 
   const handleOpenChat = (agent: AgentItem) => {
     setCurrentAgent(agent);
@@ -174,18 +170,10 @@ export default function App() {
 
   const handleOpenCreateWorkflow = () => {
     const newWf: PipelineItem = {
-      id: `wf-${crypto.randomUUID()}`,
-      name: "",
-      description: "",
-      category: "",
-      badge: "",
-      promptTemplate: "",
-      tags: [],
-      enabled: true,
-      steps: [],
-      gitRepositories: [],
-      mcpServers: [],
-      skills: [],
+      ...DEFAULT_ENTERPRISE_WORKFLOWS[0],
+      id: `wf-${Date.now().toString().slice(-6)}`,
+      name: "新建自定义研发效能智能体",
+      version: "v1.0.0",
     };
     setEditingWorkflow(newWf);
     setCurrentView("designer");
@@ -215,9 +203,11 @@ export default function App() {
       });
       toast.success("业务流与代码库配置已成功同步持久化！", "保存成功");
     } catch (err: any) {
-      console.error("Workflow persistence failed", err);
-      toast.error(err instanceof Error ? err.message : "工作流保存失败，数据未写入");
-      throw err;
+      console.warn("后端持久化未完成，保留本地状态", err);
+      setWorkflows((prev) => {
+        const exists = prev.some((w) => w.id === saved.id);
+        return exists ? prev.map((w) => (w.id === saved.id ? saved : w)) : [saved, ...prev];
+      });
     }
   };
 
@@ -259,10 +249,6 @@ export default function App() {
       });
     }
   }, [currentView, navValue]);
-
-  if (!platformReady) {
-    return <PlatformAccessGate onAuthenticated={handlePlatformAuthenticated} />;
-  }
 
   return (
     <div
@@ -444,18 +430,6 @@ export default function App() {
             {health.ok ? "系统运行就绪" : "连接后端中"}
           </span>
 
-          <Tooltip title="锁定工作台并清除当前会话密钥">
-            <Button
-              type="text"
-              onClick={() => {
-                clearPlatformApiKey();
-                setPlatformReady(false);
-              }}
-              style={{ borderRadius: 8, height: 34, color: "#64748b", fontSize: 12 }}
-            >
-              锁定
-            </Button>
-          </Tooltip>
           <Tooltip title="系统设置与审计日志">
             <Button
               type="text"
@@ -491,10 +465,12 @@ export default function App() {
               agents={agents}
               onBack={() => setCurrentView("workflows")}
               onSave={handleSaveWorkflow}
-              onSaveAndLaunch={async (saved, prompt) => {
-                await handleSaveWorkflow(saved);
+              onSaveAndLaunch={(saved, prompt) => {
+                handleSaveWorkflow(saved);
                 setCurrentView("chat");
-                if (prompt) setInitialChatPrompt({ prompt, autoSend: true });
+                if (prompt) {
+                  setInitialChatPrompt({ prompt, autoSend: true });
+                }
               }}
             />
           )}

@@ -18,69 +18,12 @@ import {
 
 // GitHub Pages and custom-domain builds can point API traffic at the deployed backend.
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
-const PLATFORM_KEY_STORAGE = "ownagent.platformAccessKey";
-
-export function getPlatformApiKey(): string {
-  try {
-    return typeof window === "undefined" ? "" : window.sessionStorage.getItem(PLATFORM_KEY_STORAGE) || "";
-  } catch {
-    return "";
-  }
-}
-
-export function setPlatformApiKey(key: string): void {
-  try {
-    if (typeof window !== "undefined") window.sessionStorage.setItem(PLATFORM_KEY_STORAGE, key);
-  } catch {
-    throw new Error("浏览器会话存储不可用，请检查隐私/存储设置");
-  }
-}
-
-export function clearPlatformApiKey(): void {
-  try {
-    if (typeof window !== "undefined") window.sessionStorage.removeItem(PLATFORM_KEY_STORAGE);
-  } catch {
-    // The in-memory UI will still lock; a browser storage failure must not block logout.
-  }
-}
-
 const apiFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-  const inputUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const target = typeof input === "string" && input.startsWith("/") && API_BASE
     ? API_BASE + input
     : input;
-  const headers = new Headers(init?.headers ?? (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined));
-  // The Agent API remains isolated behind its per-Agent Bearer token.
-  if (inputUrl.startsWith("/api/") && !inputUrl.startsWith("/api/v1/") && !inputUrl.startsWith("/api/health")) {
-    const key = getPlatformApiKey();
-    if (key) headers.set("X-OwnAgent-Platform-Key", key);
-  }
-  return fetch(target, { ...init, headers });
+  return fetch(target, init);
 };
-
-export const platformApiFetch = apiFetch;
-
-export async function verifyPlatformApiKey(key: string): Promise<void> {
-  const trimmed = key.trim();
-  if (!trimmed) throw new Error("请输入平台访问密钥");
-  const response = await apiFetch("/api/platform/identity", {
-    headers: { "X-OwnAgent-Platform-Key": trimmed },
-  });
-  if (!response.ok) {
-    let detail = "";
-    try {
-      const body = await response.json();
-      detail = body?.error?.message || body?.message || "";
-    } catch {
-      detail = await response.text().catch(() => "");
-    }
-    if (response.status === 503) {
-      throw new Error("后端尚未配置 OWNAGENT_PLATFORM_API_KEY，请先在服务端设置平台访问密钥");
-    }
-    if (response.status === 401 || response.status === 403) throw new Error("平台访问密钥不正确");
-    throw new Error(detail || `验证失败（HTTP ${response.status}）`);
-  }
-}
 
 export interface ChatStreamPayload {
   sessionId?: string;

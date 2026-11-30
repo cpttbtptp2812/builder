@@ -27,41 +27,10 @@ import {
   SettingOutlined,
   ApiOutlined,
 } from "@ant-design/icons";
-import { PipelineItem, DEFAULT_ENTERPRISE_WORKFLOWS } from "../../types/platform";
+import { PipelineItem } from "../../types/platform";
 import WorkflowStepWizard from "./WorkflowStepWizard";
 
 const { Title, Text, Paragraph } = Typography;
-
-// 3 个生产级标杆方案（正好一行三个，结构饱满、小巧精致）
-const PRESET_SHOWCASE_WORKFLOWS: PipelineItem[] = [
-  {
-    ...DEFAULT_ENTERPRISE_WORKFLOWS[0],
-    name: "Git 仓库实时监控与代码智能体",
-    category: "代码协同",
-    badge: "生产标杆",
-    version: "v1.8.0",
-    tags: ["Commit 监听", "防空指针", "密钥防泄露", "直修补丁"],
-  },
-  {
-    id: "wf-api-contract-guard",
-    name: "微服务接口协同与合规体检智能体",
-    description: "监控后端 API 变更对前端和移动端的调用兼容性，自动排查字段断裂、类型不匹配，守护跨服务稳定交付。",
-    category: "架构协同",
-    badge: "架构防崩",
-    version: "v1.5.0",
-    tags: ["接口契约", "跨端联调", "版本防崩", "类型对齐"],
-    enabled: true,
-    promptTemplate: "请分析本次接口定义的修改，评估是否会导致下游服务或前端工程调用发生破坏性不兼容？",
-  },
-  {
-    ...DEFAULT_ENTERPRISE_WORKFLOWS[1],
-    name: "企业级多维数据清洗与智能治理体",
-    category: "数据智能",
-    badge: "质量保障",
-    version: "v2.0.0",
-    tags: ["数据查重", "空值填充", "离群值检测", "SQL 质检"],
-  },
-];
 
 interface WorkflowsListPageProps {
   workflows: PipelineItem[];
@@ -106,13 +75,16 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
     }
   }, [selectedCategory]);
 
-  const displayList: PipelineItem[] = PRESET_SHOWCASE_WORKFLOWS;
-
+  const displayList: PipelineItem[] = workflows;
+  const categoryCounts = workflows.reduce<Record<string, number>>((counts, workflow) => {
+    const category = workflow.category?.trim();
+    if (category) counts[category] = (counts[category] || 0) + 1;
+    return counts;
+  }, {});
   const allCategories = [
-    { label: "全部精选方案", value: "ALL", count: displayList.length },
-    { label: "代码协同与评审", value: "代码协同", count: 1 },
-    { label: "微服务与接口契约", value: "架构协同", count: 1 },
-    { label: "数据智能与治理", value: "数据智能", count: 1 },
+    { label: "全部工作流", value: "ALL", count: displayList.length },
+    ...Object.entries(categoryCounts).sort(([a], [b]) => a.localeCompare(b, "zh-CN"))
+      .map(([category, count]) => ({ label: category, value: category, count })),
   ];
 
   const filteredWorkflows = displayList.filter((w) => {
@@ -140,11 +112,13 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
       onOpenCreate();
     } else {
       const newWf: PipelineItem = {
-        id: `wf-${Date.now().toString().slice(-6)}`,
-        name: "新建自定义代码守护智能体",
-        version: "v1.0.0",
-        category: "代码协同",
-        badge: "全新方案",
+        id: `wf-${crypto.randomUUID()}`,
+        name: "",
+        description: "",
+        category: "",
+        badge: "",
+        promptTemplate: "",
+        tags: [],
         gitRepositories: [],
         skills: [],
         mcpServers: [],
@@ -168,51 +142,14 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
     );
   }
 
-  // 获取方案专属的装配可视化链路节点
-  const getPipelineSteps = (id: string) => {
-    if (id.includes("git")) {
-      return [
-        { label: "Git 仓库监听", color: "#4f46e5" },
-        { label: "AI 规则体检", color: "#3b82f6" },
-        { label: "输出直修补丁", color: "#10b981" },
-      ];
-    }
-    if (id.includes("api")) {
-      return [
-        { label: "接口变更捕获", color: "#059669" },
-        { label: "跨端破坏性检测", color: "#0284c7" },
-        { label: "类型定义同步", color: "#16a34a" },
-      ];
-    }
-    return [
-      { label: "多源数据接入", color: "#d97706" },
-      { label: "质量规则体检", color: "#f59e0b" },
-      { label: "清洗方案执行", color: "#10b981" },
-    ];
-  };
+  const getPipelineSteps = (workflow: PipelineItem) =>
+    (workflow.steps || []).map((step: any) => ({
+      label: step.name || step.label || step.type || step.id || "未命名节点",
+      color: "#64748b",
+    }));
 
-  // 获取方案专属的核心防线清单
-  const getFeatureBullets = (id: string) => {
-    if (id.includes("git")) {
-      return [
-        "Commit 提交毫秒级差分自动感知",
-        "严防 AK/SK 云密钥与数据库密码硬编码",
-        "敏捷直修风格，一键输出可复制替换代码",
-      ];
-    }
-    if (id.includes("api")) {
-      return [
-        "前后端 API 契约不一致自动告警",
-        "防止关键字段重命名导致移动端崩溃",
-        "自动生成 TypeScript / OpenAPI 规范补丁",
-      ];
-    }
-    return [
-      "SQL 与非结构化数据脏数据清洗",
-      "空值填充、离群异常值自适应修复",
-      "零破坏只读沙箱，执行过程全程留痕",
-    ];
-  };
+  const getFeatureBullets = (workflow: PipelineItem) =>
+    workflow.description?.trim() ? [workflow.description.trim()] : [];
 
   return (
     <div
@@ -271,7 +208,7 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                 </span>
               </div>
               <div style={{ fontSize: 13, color: "#64748b" }}>
-                开箱即用的 3 大生产级标杆方案。支持一键载入工作台直接协同，或通过可视化向导定制专属于你团队的代码守护者。
+                这里只展示已保存到后端的工作流。创建或编辑配置后，保存成功才会出现在列表中。
               </div>
             </div>
 
@@ -397,7 +334,7 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                     display: "inline-block",
                   }}
                 />
-                <span>规则沙箱实时就绪</span>
+                <span>已读取数据库工作流</span>
               </div>
             </div>
           </div>
@@ -409,8 +346,8 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
         {filteredWorkflows.map((wf) => {
           const isGit = wf.id.includes("git");
           const isApi = wf.id.includes("api");
-          const pipelineSteps = getPipelineSteps(wf.id);
-          const bullets = getFeatureBullets(wf.id);
+          const pipelineSteps = getPipelineSteps(wf);
+          const bullets = getFeatureBullets(wf);
 
           const themeColor = isGit ? "#4f46e5" : isApi ? "#059669" : "#d97706";
           const themeBg = isGit ? "#eef2ff" : isApi ? "#f0fdf4" : "#fffbeb";
@@ -481,7 +418,7 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                           {wf.name}
                         </div>
                         <div style={{ fontSize: 11, color: "#94a3b8", fontFamily: "monospace", marginTop: 2 }}>
-                          {wf.version || "v1.0.0"} · 生产标杆
+                          {wf.version || "未设置版本"}
                         </div>
                       </div>
                     </div>
@@ -498,7 +435,7 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                         fontWeight: 700,
                       }}
                     >
-                      ● {wf.badge || "已就绪"}
+                      ● {wf.badge || (wf.enabled ? "已启用" : "已停用")}
                     </Tag>
                   </div>
 
@@ -603,7 +540,7 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
                       boxShadow: `0 2px 8px ${themeColor}33`,
                     }}
                   >
-                    载入工作台运行 ↗
+                    在聊天中使用 ↗
                   </Button>
                 </div>
               </div>
@@ -644,10 +581,10 @@ export const WorkflowsListPage: React.FC<WorkflowsListPageProps> = ({
           </div>
           <div>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a" }}>
-              想要为团队定制全新场景？
+              需要添加工作流？
             </div>
             <div style={{ fontSize: 12, color: "#64748b" }}>
-              支持从任意代码仓库一键初始化，或自由装配防死锁、防接口破坏等专长规则。
+              从空白工作流开始，配置实际要使用的仓库、提示词与集成。
             </div>
           </div>
         </div>

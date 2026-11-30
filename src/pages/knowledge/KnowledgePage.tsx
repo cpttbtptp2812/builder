@@ -30,81 +30,6 @@ import {
 } from "../../services/api";
 import { useToast } from "@/context/ToastContext";
 
-interface KnowledgeTemplate {
-  title: string;
-  category: string;
-  keywords: string;
-  fileName: string;
-  summary: string;
-  content: string;
-}
-
-const KNOWLEDGE_TEMPLATES: KnowledgeTemplate[] = [
-  {
-    title: "企业员工差旅报销制度（参考范本）",
-    category: "FINANCE",
-    keywords: "差旅报销, 一线城市, 住宿标准, 超标提醒, 财务审核",
-    fileName: "企业员工差旅报销与合规手册.md",
-    summary: "一线城市住宿上限 600 元/间夜，交通工具报销规则，超标审批特批流程。",
-    content: `# 企业员工差旅报销制度（参考范本）
-
-## 1. 住宿标准与报销限额
-- 一线城市（北京、上海、广州、深圳）普通员工住宿报销标准上限为 600 元/间夜。
-- 新一线城市及省会城市住宿报销标准上限为 450 元/间夜。
-- 其余城市住宿报销标准上限为 300 元/间夜。
-
-## 2. 交通工具出行规范
-- 跨城交通优先选择高铁二等座或经济舱机票。
-- 严禁未经前置特批私自乘坐商务座或头等舱。
-
-## 3. 超标拦截与审批流程
-- 超标差额部分系统自动拦截预警，需发起二级财务特批流程。
-- 特批未获批准的，超标部分由员工个人自理。
-`,
-  },
-  {
-    title: "生产系统安全运维规约（参考范本）",
-    category: "SRE_OPS",
-    keywords: "DROP, TRUNCATE, DELETE, 人工审批, 数据安全",
-    fileName: "数据库安全运维与操作规范.md",
-    summary: "生产环境严禁无 WHERE 的修改或删除，DROP/TRUNCATE 必须经过人工审批放行。",
-    content: `# 生产系统安全运维规约（参考范本）
-
-## 1. 生产数据操作红线
-- 严禁未经管理员审批在生产环境执行无 WHERE 条件的 DELETE 或 UPDATE 变更。
-- 单次批量删除或修改超过 1000 行记录，必须提前备份并提交审批。
-
-## 2. 高危 DDL 操作审批
-- 凡涉及 DROP TABLE、TRUNCATE TABLE、ALTER TABLE 加唯一索引等重度操作，必须通过管理员人工审批放行。
-- 变更必须在业务低峰期（凌晨 00:00 - 06:00）窗口内执行。
-
-## 3. 查询操作受控
-- 数据库查询工具仅限执行受控 SELECT 查询与 EXPLAIN 分析。
-- 单次查询结果上限不得超过 1000 条，禁止 SELECT * 跨大表扫描。
-`,
-  },
-  {
-    title: "企业合同与付款风控规约（参考范本）",
-    category: "LEGAL",
-    keywords: "合同审核, 单笔付款, 合规审查, 法务审批",
-    fileName: "企业商务合同与付款风控规范.md",
-    summary: "单笔 5 万元以上支出必须复核，预付款超过 30% 预警，用印需人工审批。",
-    content: `# 企业合同与付款风控规约（参考范本）
-
-## 1. 付款金额分级风控
-- 单笔金额超过人民币 50,000 元的支出类合同，严禁直接自动支付，必须附带法务初审意见与复核凭据。
-- 超过人民币 200,000 元的重大采购，必须由财务总监与业务主管双人联合审批。
-
-## 2. 预付款与违约金条款
-- 凡涉及预付款比例超过总标的 30% 的协议，系统必须提醒合规预警并提交法务特批。
-- 合同履约保证金比例不应低于 10%，账期要求不少于 30 个工作日。
-
-## 3. 印章与签署安全
-- 涉及加盖公章与法人章的授权指令，严禁在未完成审批的情况下执行。
-`,
-  },
-];
-
 export default function KnowledgePage() {
   const toast = useToast();
   const [chunks, setChunks] = useState<KnowledgeChunkItem[]>([]);
@@ -148,38 +73,6 @@ export default function KnowledgePage() {
   useEffect(() => {
     loadChunks();
   }, []);
-
-  // 模版下载功能：直接生成真实的 .md 文件供用户本地保存与编辑
-  const handleDownloadTemplate = (template: KnowledgeTemplate) => {
-    const blob = new Blob([template.content], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = template.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  // 模版一键导入到数据库
-  const handleImportTemplateToDb = async (template: KnowledgeTemplate) => {
-    setIsUploading(true);
-    try {
-      const res = await uploadKnowledgeChunkApi(
-        template.title,
-        template.content,
-        template.keywords,
-        template.category
-      );
-      toast.success(`《${template.title}》已切分并存入数据库！共生成 ${res.totalChunks} 个知识切片`, "导入成功");
-      await loadChunks();
-    } catch (err: any) {
-      toast.error(err.message || "服务异常", "导入失败");
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   // 真实文本文件上传
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -342,7 +235,7 @@ export default function KnowledgePage() {
             </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">企业制度与规章管理</h1>
             <p className="text-xs text-slate-500 mt-1">
-              文档与切片全部存入系统数据库，支持在线编辑、下载模版、本地导入与物理删除。AI 回答时将自动检索此处真实数据。
+              文档与切片全部存入系统数据库，支持上传、手动录入、在线编辑与删除。检索只使用当前数据库中的真实内容。
             </p>
           </div>
 
@@ -372,67 +265,7 @@ export default function KnowledgePage() {
           </div>
         </div>
 
-        {/* ── 模块 1: 示例规章制度文档模版库 (支持直接下载 .md 文件到本地，也支持一键导入数据库) ── */}
-        <div className="bg-gradient-to-r from-emerald-50/70 via-slate-50 to-blue-50/60 p-6 rounded-[2rem] border border-emerald-200/70 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-black text-slate-900">
-                常用企业制度文档模版
-              </h2>
-              <span className="text-[11px] text-slate-500">
-                （可下载到本地按需修改后上传，或直接导入数据库中供 AI 检索）
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {KNOWLEDGE_TEMPLATES.map((tpl, idx) => (
-              <div
-                key={idx}
-                className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition flex flex-col justify-between space-y-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      {tpl.category}
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-400">.md 格式</span>
-                  </div>
-                  <h3 className="text-xs font-black text-slate-800 tracking-tight line-clamp-1" title={tpl.title}>
-                    {tpl.title}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
-                    {tpl.summary}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <button
-                    onClick={() => handleDownloadTemplate(tpl)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl font-bold text-xs transition border border-slate-200/80 cursor-pointer"
-                    title="下载此 Markdown 模版文件到您的电脑"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>下载模版</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleImportTemplateToDb(tpl)}
-                    disabled={isUploading}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition shadow-2xs cursor-pointer disabled:opacity-50"
-                    title="切分并存入系统数据库"
-                  >
-                    <Upload className="w-3 h-3" />
-                    <span>导入数据库</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── 模块 2: 真实检索测试实验台 (零写死，直接调用后端 HybridRagService) ── */}
+        {/* ── 真实检索测试实验台：查询当前数据库中的知识切片 ── */}
         <div className="bg-white/90 backdrop-blur-md p-6 rounded-[2rem] border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
