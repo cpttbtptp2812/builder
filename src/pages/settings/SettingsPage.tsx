@@ -606,7 +606,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* ═══════════ 多模型高可用容灾与断路器网关 (Failover Control) ═══════════ */}
+          {/* ═══════════ 模型请求失败处理与断路器状态 ═══════════ */}
           <div className="mt-6 p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-lg space-y-4">
             <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
               <div className="flex items-center gap-2">
@@ -662,7 +662,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* 高可用双通道运行状态 */}
+            {/* 备用端点配置状态 */}
             <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
               <div className="space-y-0.5">
                 <div className="font-bold text-emerald-300 flex items-center gap-1.5">
