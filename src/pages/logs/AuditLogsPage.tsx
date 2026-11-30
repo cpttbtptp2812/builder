@@ -174,7 +174,7 @@ export default function AuditLogsPage({ logs }: AuditLogsPageProps) {
                     <td className="py-3.5 px-6 font-mono text-slate-600">
                       {log.isRealUsage ? (
                         <span className="text-amber-600 font-bold">
-                          {log.tokensIn} / {log.tokensOut} (供应商)
+                          {log.isRealUsage && typeof log.tokensIn === "number" && typeof log.tokensOut === "number" ? `${log.tokensIn} / ${log.tokensOut} (供应商)` : "未上报"}
                         </span>
                       ) : (
                         <span className="text-slate-400 text-[11px]">-- (免虚标)</span>
