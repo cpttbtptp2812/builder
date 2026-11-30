@@ -204,8 +204,8 @@ export interface AuditLogItem {
   parameters?: string;
   model: string;
   duration: string;
-  tokensIn: number;
-  tokensOut: number;
+  tokensIn?: number;
+  tokensOut?: number;
   isRealUsage?: boolean;
   status: "SUCCESS" | "FAILED" | "TIMEOUT" | "ABORTED";
 }
