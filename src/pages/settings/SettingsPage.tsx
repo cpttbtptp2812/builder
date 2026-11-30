@@ -23,6 +23,7 @@ import {
   toggleFailoverTimeoutApi,
   resetFailoverApi,
   FailoverStatusResponse,
+  apiFetch,
 } from "@/services/api";
 import { useToast } from "@/context/ToastContext";
 
@@ -167,7 +168,7 @@ export default function SettingsPage() {
   // 初始化加载当前系统配置
   useEffect(() => {
     loadFailoverStatus();
-    fetch("/api/settings/config")
+    apiFetch("/api/settings/config")
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: any) => {
         if (data.LLM_BASE_URL) setBaseUrl(data.LLM_BASE_URL);
@@ -177,7 +178,7 @@ export default function SettingsPage() {
       })
       .catch(() => {});
 
-    fetch("/api/health")
+    apiFetch("/api/health")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && (data.status === "UP" || data.ok === true || data.status === "ok")) {
@@ -216,7 +217,7 @@ export default function SettingsPage() {
     setFetchMsg(null);
 
     try {
-      const res = await fetch("/api/settings/fetch-models", {
+      const res = await apiFetch("/api/settings/fetch-models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -272,7 +273,7 @@ export default function SettingsPage() {
 
     try {
       // 1. 先进行真实连通性测试 (支持透传服务商所有真实报错)
-      const testRes = await fetch("/api/settings/test-llm", {
+      const testRes = await apiFetch("/api/settings/test-llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -296,7 +297,7 @@ export default function SettingsPage() {
       setTestResult(resData);
 
       // 2. 无论是否连通，只要用户点击保存，都持久化写入数据库
-      const saveRes = await fetch("/api/settings/config", {
+      const saveRes = await apiFetch("/api/settings/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
