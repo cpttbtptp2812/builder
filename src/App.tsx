@@ -14,7 +14,6 @@ import {
   AgentItem,
   AuditLogItem,
   PipelineItem,
-  DEFAULT_ENTERPRISE_WORKFLOWS,
 } from "./types/platform";
 import {
   fetchAgentsApi,
@@ -23,8 +22,8 @@ import {
   fetchAuditLogsApi,
   checkBackendHealth,
   fetchWorkflowsApi,
+  runWorkflowApi,
   deleteWorkflowApi,
-  saveWorkflowApi,
 } from "./services/api";
 import { useToast } from "./context/ToastContext";
 import {
@@ -157,17 +156,30 @@ export default function App() {
     }
   };
 
-  const handleLaunchWorkflow = (wf: PipelineItem) => {
-    setInitialChatPrompt({ prompt: wf.promptTemplate, autoSend: true });
-    setCurrentView("chat");
+  const handleLaunchWorkflow = async (wf: PipelineItem) => {
+    const result = await runWorkflowApi({
+      workflowId: wf.id,
+      triggeredBy: "studio",
+      inputParams: JSON.stringify({}),
+    });
+    toast.success(`工作流已提交执行：${result.instanceId}`);
+    return result;
   };
 
   const handleOpenCreateWorkflow = () => {
     const newWf: PipelineItem = {
-      ...DEFAULT_ENTERPRISE_WORKFLOWS[0],
-      id: `wf-${Date.now().toString().slice(-6)}`,
-      name: "新建自定义研发效能智能体",
-      version: "v1.0.0",
+      id: "",
+      name: "",
+      description: "",
+      category: "",
+      badge: "",
+      icon: "",
+      promptTemplate: "",
+      tags: [],
+      enabled: true,
+      gitRepositories: [],
+      mcpServers: [],
+      skills: [],
     };
     setEditingWorkflow(newWf);
     setCurrentView("designer");
@@ -188,19 +200,13 @@ export default function App() {
     }
   };
 
-  const handleSaveWorkflow = async (saved: PipelineItem) => {
-    try {
-      const persisted = await saveWorkflowApi(saved);
-      setWorkflows((prev) => {
-        const exists = prev.some((w) => w.id === persisted.id);
-        return exists ? prev.map((w) => (w.id === persisted.id ? persisted : w)) : [persisted, ...prev];
-      });
-      toast.success("业务流与代码库配置已成功同步持久化！", "保存成功");
-    } catch (err: any) {
-      console.error("Workflow persistence failed; local state was not changed", err);
-      toast.error(err instanceof Error ? err.message : "工作流保存失败，服务端数据未更改");
-      throw err;
-    }
+  // WorkflowStepWizard owns the persistence request; this callback only mirrors its confirmed response.
+  const handleSaveWorkflow = (persisted: PipelineItem) => {
+    setWorkflows((prev) => {
+      const exists = prev.some((w) => w.id === persisted.id);
+      return exists ? prev.map((w) => (w.id === persisted.id ? persisted : w)) : [persisted, ...prev];
+    });
+    toast.success("工作流已保存");
   };
 
   const handleDeleteWorkflow = async (id: string) => {
