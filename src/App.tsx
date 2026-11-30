@@ -166,11 +166,11 @@ export default function App() {
     setCurrentView("chat");
   };
 
-  const handleLaunchWorkflow = async (wf: PipelineItem) => {
+  const handleLaunchWorkflow = async (wf: PipelineItem, inputParams: string) => {
     const result = await runWorkflowApi({
       workflowId: wf.id,
       triggeredBy: "studio",
-      inputParams: JSON.stringify({}),
+      inputParams,
     });
     toast.success(`工作流已提交执行：${result.instanceId}`);
     return result;
